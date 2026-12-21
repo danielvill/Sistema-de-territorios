@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sistema de Territorios</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/datatables.net-dt@1.13.8/css/jquery.dataTables.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/datatables.net-responsive-dt@2.5.0/css/responsive.dataTables.min.css">
   <style>
     /* ============================================================
    Sistema de Territorios — estilos
@@ -1044,6 +1046,224 @@ h2 {
     }
   }
 
+  /* ---------- Dashboard: tarjetas, paneles, estadísticas ---------- */
+
+  .tablero__cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 10px;
+  }
+
+  .tablero__ayuda {
+    margin: 0;
+    color: var(--color-texto-suave);
+    font-size: 14px;
+  }
+
+  .tarjeta--accion {
+    width: 100%;
+    min-height: var(--alto-toque);
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .tarjeta--accion:hover {
+    border-color: var(--color-primario);
+  }
+
+  .tarjeta--accion:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
+  }
+
+  .tarjeta--accion.tarjeta--activa {
+    border-color: var(--color-primario);
+    box-shadow: 0 0 0 2px var(--color-primario-suave);
+  }
+
+  .tarjeta__ver {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-primario);
+  }
+
+  .paneles-dashboard {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 16px;
+  }
+
+  .panel-dashboard {
+    padding: 14px;
+    background: var(--color-superficie);
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio);
+  }
+
+  .panel-dashboard[hidden] {
+    display: none;
+  }
+
+  .panel-dashboard__cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 10px;
+  }
+
+  .panel-dashboard__cabecera .bloque-activas__titulo {
+    margin: 0;
+  }
+
+  .insignia {
+    display: inline-block;
+    padding: 2px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.5;
+    border-radius: 999px;
+    white-space: nowrap;
+    background: #eef1f5;
+    color: #4b5563;
+  }
+
+  .insignia--disponible,
+  .insignia--activo {
+    color: #1e6b3a;
+    background: #e7f6ec;
+  }
+
+  .insignia--asignado {
+    color: #1a4f9c;
+    background: #e4eefe;
+  }
+
+  .insignia--sin,
+  .insignia--inactivo {
+    color: #4b5563;
+    background: #eef1f5;
+  }
+
+  .dt-envoltura {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  table.dt-tabla {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  table.dt-tabla th,
+  table.dt-tabla td {
+    padding: 9px 10px;
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--color-borde);
+    white-space: normal;
+  }
+
+  table.dt-tabla thead th {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--color-texto-suave);
+    background: #f7f9fb;
+  }
+
+  .dataTables_wrapper .dataTables_length,
+  .dataTables_wrapper .dataTables_filter {
+    margin-bottom: 10px;
+  }
+
+  .dataTables_wrapper .dataTables_filter input,
+  .dataTables_wrapper .dataTables_length select {
+    min-height: 38px;
+    padding: 6px 10px;
+    font-size: 14px;
+    font-family: inherit;
+    color: var(--color-texto);
+    background: #fff;
+    border: 1px solid var(--color-borde);
+    border-radius: 8px;
+  }
+
+  .dataTables_wrapper .dataTables_info,
+  .dataTables_wrapper .dataTables_paginate {
+    padding-top: 10px;
+    font-size: 14px;
+  }
+
+  .dataTables_wrapper .dataTables_paginate .paginate_button {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 8px;
+  }
+
+  .bloque-estadisticas {
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--color-borde);
+  }
+
+  .filtros--estadisticas {
+    grid-template-columns: 1fr;
+  }
+
+  .estadisticas__total {
+    margin: 0 0 16px;
+    font-size: 15px;
+  }
+
+  .estadisticas__total strong {
+    font-size: 20px;
+    color: var(--color-primario);
+  }
+
+  .estadisticas__grafico {
+    margin-bottom: 24px;
+    padding: 14px;
+    background: var(--color-superficie);
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio);
+  }
+
+  .grafico__marco {
+    position: relative;
+    width: 100%;
+    height: 300px;
+    margin-top: 8px;
+  }
+
+  .grafico__marco[hidden] {
+    display: none;
+  }
+
+  @media (min-width: 768px) {
+    .panel-dashboard {
+      padding: 20px;
+    }
+
+    .filtros--estadisticas {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+      align-items: end;
+    }
+
+    .grafico__marco {
+      height: 380px;
+    }
+  }
+
   </style>
 </head>
 <body>
@@ -1131,24 +1351,228 @@ h2 {
         <div id="pantalla-dashboard" class="pantalla pantalla--activa">
           <p id="aviso-resumen" class="mensaje mensaje--error" role="alert" hidden></p>
 
+          <div class="tablero__cabecera">
+            <p class="tablero__ayuda">Toca una tarjeta para ver los registros que representa.</p>
+            <button id="btn-actualizar-dashboard" class="boton boton--secundario boton--pequeno" type="button">
+              Actualizar
+            </button>
+          </div>
+          <p id="texto-estado-dashboard" class="aviso" role="status" hidden></p>
+
           <div class="tarjetas">
-            <article class="tarjeta">
+            <button
+              id="tarjeta-btn-territorios"
+              class="tarjeta tarjeta--accion"
+              type="button"
+              data-panel="territorios"
+              aria-expanded="false"
+              aria-controls="panel-dashboard-territorios">
               <span class="tarjeta__etiqueta">Total de territorios</span>
               <span id="tarjeta-territorios" class="tarjeta__numero">–</span>
-            </article>
-            <article class="tarjeta">
+              <span class="tarjeta__ver">Ver detalle</span>
+            </button>
+            <button
+              id="tarjeta-btn-asignados"
+              class="tarjeta tarjeta--accion"
+              type="button"
+              data-panel="asignados"
+              aria-expanded="false"
+              aria-controls="panel-dashboard-asignados">
               <span class="tarjeta__etiqueta">Territorios asignados</span>
               <span id="tarjeta-asignados" class="tarjeta__numero">–</span>
-            </article>
-            <article class="tarjeta">
+              <span class="tarjeta__ver">Ver detalle</span>
+            </button>
+            <button
+              id="tarjeta-btn-disponibles"
+              class="tarjeta tarjeta--accion"
+              type="button"
+              data-panel="disponibles"
+              aria-expanded="false"
+              aria-controls="panel-dashboard-disponibles">
               <span class="tarjeta__etiqueta">Territorios disponibles</span>
               <span id="tarjeta-disponibles" class="tarjeta__numero">–</span>
-            </article>
-            <article class="tarjeta">
+              <span class="tarjeta__ver">Ver detalle</span>
+            </button>
+            <button
+              id="tarjeta-btn-hermanos"
+              class="tarjeta tarjeta--accion"
+              type="button"
+              data-panel="hermanos"
+              aria-expanded="false"
+              aria-controls="panel-dashboard-hermanos">
               <span class="tarjeta__etiqueta">Total de hermanos</span>
               <span id="tarjeta-hermanos" class="tarjeta__numero">–</span>
-            </article>
+              <span class="tarjeta__ver">Ver detalle</span>
+            </button>
           </div>
+
+          <div id="paneles-dashboard" class="paneles-dashboard">
+            <section
+              id="panel-dashboard-territorios"
+              class="panel-dashboard"
+              data-panel="territorios"
+              aria-labelledby="titulo-panel-territorios"
+              hidden>
+              <div class="panel-dashboard__cabecera">
+                <h3 id="titulo-panel-territorios" class="bloque-activas__titulo">Total de territorios</h3>
+                <button class="boton boton--secundario boton--pequeno" type="button" data-cerrar-panel>Cerrar</button>
+              </div>
+              <div class="dt-envoltura">
+                <table id="tabla-dashboard-territorios" class="dt-tabla">
+                  <thead>
+                    <tr>
+                      <th>Número</th>
+                      <th>Nombre</th>
+                      <th>Estado</th>
+                      <th>Última fecha completada</th>
+                      <th>Día de la semana</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section
+              id="panel-dashboard-disponibles"
+              class="panel-dashboard"
+              data-panel="disponibles"
+              aria-labelledby="titulo-panel-disponibles"
+              hidden>
+              <div class="panel-dashboard__cabecera">
+                <h3 id="titulo-panel-disponibles" class="bloque-activas__titulo">Territorios disponibles</h3>
+                <button class="boton boton--secundario boton--pequeno" type="button" data-cerrar-panel>Cerrar</button>
+              </div>
+              <div class="dt-envoltura">
+                <table id="tabla-dashboard-disponibles" class="dt-tabla">
+                  <thead>
+                    <tr>
+                      <th>Número</th>
+                      <th>Nombre</th>
+                      <th>Última fecha completada</th>
+                      <th>Día de la semana</th>
+                      <th>Días desde la última finalización</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section
+              id="panel-dashboard-asignados"
+              class="panel-dashboard"
+              data-panel="asignados"
+              aria-labelledby="titulo-panel-asignados"
+              hidden>
+              <div class="panel-dashboard__cabecera">
+                <h3 id="titulo-panel-asignados" class="bloque-activas__titulo">Territorios asignados</h3>
+                <button class="boton boton--secundario boton--pequeno" type="button" data-cerrar-panel>Cerrar</button>
+              </div>
+              <div class="dt-envoltura">
+                <table id="tabla-dashboard-asignados" class="dt-tabla">
+                  <thead>
+                    <tr>
+                      <th>Número</th>
+                      <th>Nombre del territorio</th>
+                      <th>Hermano asignado</th>
+                      <th>Fecha de asignación</th>
+                      <th>Día de la semana</th>
+                      <th>Días transcurridos</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section
+              id="panel-dashboard-hermanos"
+              class="panel-dashboard"
+              data-panel="hermanos"
+              aria-labelledby="titulo-panel-hermanos"
+              hidden>
+              <div class="panel-dashboard__cabecera">
+                <h3 id="titulo-panel-hermanos" class="bloque-activas__titulo">Total de hermanos</h3>
+                <button class="boton boton--secundario boton--pequeno" type="button" data-cerrar-panel>Cerrar</button>
+              </div>
+              <div class="dt-envoltura">
+                <table id="tabla-dashboard-hermanos" class="dt-tabla">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Nombre</th>
+                      <th>Activo</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <section id="seccion-estadisticas" class="bloque-estadisticas" aria-labelledby="titulo-estadisticas">
+            <h2 id="titulo-estadisticas" class="pantalla__titulo">Estadísticas de territorios</h2>
+            <p class="aviso">
+              Cuenta solo las asignaciones con fecha de completado válida. No cuenta las asignaciones que siguen abiertas.
+            </p>
+
+            <p id="aviso-estadisticas" class="mensaje mensaje--error" role="alert" hidden></p>
+
+            <div class="filtros filtros--estadisticas">
+              <div class="campo">
+                <label class="campo__etiqueta" for="estadistica-anio">Año de servicio</label>
+                <select id="estadistica-anio" class="campo__entrada">
+                  <option value="">Todos los años</option>
+                </select>
+              </div>
+              <div class="campo">
+                <label class="campo__etiqueta" for="estadistica-desde">Fecha desde</label>
+                <input id="estadistica-desde" class="campo__entrada" type="date">
+              </div>
+              <div class="campo">
+                <label class="campo__etiqueta" for="estadistica-hasta">Fecha hasta</label>
+                <input id="estadistica-hasta" class="campo__entrada" type="date">
+              </div>
+              <div class="filtros__acciones">
+                <button id="btn-limpiar-estadisticas" class="boton boton--secundario" type="button">
+                  Limpiar filtros
+                </button>
+              </div>
+            </div>
+
+            <p class="estadisticas__total">
+              Completados en el periodo: <strong id="total-completados">–</strong>
+            </p>
+
+            <div class="estadisticas__grafico">
+              <h3 class="bloque-activas__titulo">TERRITORIOS MÁS TRABAJADOS</h3>
+              <p id="aviso-grafico" class="aviso" hidden></p>
+              <div id="grafico-marco" class="grafico__marco" hidden>
+                <canvas id="grafico-territorios" role="img" aria-label="Gráfico de barras de los territorios más trabajados"></canvas>
+              </div>
+              <p class="campo__ayuda">
+                Se muestran los 10 territorios con más finalizaciones. El listado completo está en la tabla estadística.
+              </p>
+            </div>
+
+            <h3 class="bloque-activas__titulo">Tabla estadística</h3>
+            <div class="dt-envoltura">
+              <table id="tabla-dashboard-estadisticas" class="dt-tabla">
+                <thead>
+                  <tr>
+                    <th>Número</th>
+                    <th>Nombre</th>
+                    <th>Veces completado</th>
+                    <th>Última fecha completada</th>
+                    <th>Día de la semana</th>
+                    <th>Días desde la última finalización</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </section>
         </div>
 
         <div id="pantalla-territorios" class="pantalla">
@@ -1600,6 +2024,10 @@ h2 {
 </section>
 
   </div>
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/datatables.net@1.13.8/js/jquery.dataTables.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/datatables.net-responsive@2.5.0/js/dataTables.responsive.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     /* ============================================================
@@ -1639,6 +2067,24 @@ h2 {
 
   var avisoResumen;
   var numeros = {};
+
+  var tarjetasDashboard = [];
+  var panelesDashboard = [];
+  var panelDashboardActivo = '';
+  var dashboardDatos = null;
+  var tablasDashboard = {};
+  var graficoTerritorios = null;
+  var cargandoDashboard = false;
+  var btnActualizarDashboard;
+  var textoEstadoDashboard;
+  var estadisticaAnio;
+  var estadisticaDesde;
+  var estadisticaHasta;
+  var btnLimpiarEstadisticas;
+  var totalCompletados;
+  var avisoEstadisticas;
+  var avisoGrafico;
+  var marcoGrafico;
 
   var formAsignacion;
   var selectTerritorio;
@@ -1783,6 +2229,19 @@ h2 {
       hermanos: document.getElementById('tarjeta-hermanos')
     };
 
+    tarjetasDashboard = Array.prototype.slice.call(document.querySelectorAll('.tarjeta--accion'));
+    panelesDashboard = Array.prototype.slice.call(document.querySelectorAll('.panel-dashboard'));
+    btnActualizarDashboard = document.getElementById('btn-actualizar-dashboard');
+    textoEstadoDashboard = document.getElementById('texto-estado-dashboard');
+    estadisticaAnio = document.getElementById('estadistica-anio');
+    estadisticaDesde = document.getElementById('estadistica-desde');
+    estadisticaHasta = document.getElementById('estadistica-hasta');
+    btnLimpiarEstadisticas = document.getElementById('btn-limpiar-estadisticas');
+    totalCompletados = document.getElementById('total-completados');
+    avisoEstadisticas = document.getElementById('aviso-estadisticas');
+    avisoGrafico = document.getElementById('aviso-grafico');
+    marcoGrafico = document.getElementById('grafico-marco');
+
     formAsignacion = document.getElementById('form-asignacion');
     selectTerritorio = document.getElementById('asignacion-territorio');
     selectHermano = document.getElementById('asignacion-hermano');
@@ -1899,6 +2358,39 @@ h2 {
     btnQuitarPoligono.addEventListener('click', quitarPoligono);
     btnCancelarEliminar.addEventListener('click', cerrarModalEliminar);
     btnConfirmarEliminar.addEventListener('click', confirmarEliminarTerritorioAccion);
+    tarjetasDashboard.forEach(function (tarjeta) {
+      tarjeta.addEventListener('click', function () {
+        alternarPanelDashboard(tarjeta.getAttribute('data-panel'));
+      });
+    });
+    panelesDashboard.forEach(function (panel) {
+      var boton = panel.querySelector('[data-cerrar-panel]');
+      if (boton) {
+        boton.addEventListener('click', cerrarPanelesDashboard);
+      }
+    });
+    if (btnActualizarDashboard) {
+      btnActualizarDashboard.addEventListener('click', function () {
+        cargarDashboard(true);
+      });
+    }
+    if (estadisticaAnio) {
+      estadisticaAnio.addEventListener('change', actualizarEstadisticas);
+    }
+    if (estadisticaDesde) {
+      estadisticaDesde.addEventListener('change', actualizarEstadisticas);
+    }
+    if (estadisticaHasta) {
+      estadisticaHasta.addEventListener('change', actualizarEstadisticas);
+    }
+    if (btnLimpiarEstadisticas) {
+      btnLimpiarEstadisticas.addEventListener('click', function () {
+        if (estadisticaAnio) estadisticaAnio.value = '';
+        if (estadisticaDesde) estadisticaDesde.value = '';
+        if (estadisticaHasta) estadisticaHasta.value = '';
+        actualizarEstadisticas();
+      });
+    }
     btnVerGoogle.addEventListener('click', alPulsarVerGoogle);
     modalConfirmarEliminar.addEventListener('click', function (evento) {
       if (evento.target === modalConfirmarEliminar) {
@@ -1997,7 +2489,6 @@ h2 {
     mostrarSeccion('dashboard');
     mostrarVista('dashboard');
     cerrarMenu();
-    cargarResumen();
   }
 
   function bloquearBoton(bloqueado) {
@@ -2012,6 +2503,7 @@ h2 {
     usuarioActivo.textContent = '';
     inputClave.value = '';
     limpiarResumen();
+    limpiarDashboard();
     cerrarMenu();
     mostrarVista('login');
     inputUsuario.focus();
@@ -2075,6 +2567,944 @@ h2 {
     avisoResumen.hidden = true;
   }
 
+  /* ---------- Dashboard: detalle, estadísticas y gráfico ---------- */
+
+  var DIAS_SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  var COLORES_GRAFICO = [
+    '#1f6feb',
+    '#2a9d8f',
+    '#5b8def',
+    '#00a6a6',
+    '#7c5cff',
+    '#3a86ff',
+    '#10b981',
+    '#f59e0b',
+    '#6366f1',
+    '#0ea5e9'
+  ];
+  var TABLAS_DASHBOARD = ['territorios', 'disponibles', 'asignados', 'hermanos', 'estadisticas'];
+
+  function escaparHtml(valor) {
+    return String(valor == null ? '' : valor)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function normalizarTexto(valor) {
+    var texto = String(valor == null ? '' : valor).trim().toLowerCase();
+    if (texto.normalize) {
+      texto = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    return texto;
+  }
+
+  function esFechaISO(texto) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(texto || ''))) {
+      return false;
+    }
+    var partes = String(texto).split('-');
+    var anio = Number(partes[0]);
+    var mes = Number(partes[1]);
+    var dia = Number(partes[2]);
+    var fecha = new Date(Date.UTC(anio, mes - 1, dia));
+    return (
+      fecha.getUTCFullYear() === anio &&
+      fecha.getUTCMonth() === mes - 1 &&
+      fecha.getUTCDate() === dia
+    );
+  }
+
+  function msFechaISO(texto) {
+    if (!esFechaISO(texto)) {
+      return null;
+    }
+    var partes = String(texto).split('-');
+    return Date.UTC(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
+  }
+
+  function formatearFechaCorta(texto) {
+    if (!esFechaISO(texto)) {
+      return '';
+    }
+    var partes = String(texto).split('-');
+    return partes[2] + '/' + partes[1] + '/' + partes[0];
+  }
+
+  function nombreDiaSemana(texto) {
+    var ms = msFechaISO(texto);
+    if (ms === null) {
+      return '';
+    }
+    return DIAS_SEMANA[new Date(ms).getUTCDay()];
+  }
+
+  function formatearFechaConDia(texto) {
+    if (!esFechaISO(texto)) {
+      return '';
+    }
+    return nombreDiaSemana(texto) + ', ' + formatearFechaCorta(texto);
+  }
+
+  function diasDesdeHasta(isoInicial, isoFinal) {
+    var inicio = msFechaISO(isoInicial);
+    var fin = msFechaISO(isoFinal);
+    if (inicio === null || fin === null) {
+      return null;
+    }
+    return Math.round((fin - inicio) / 86400000);
+  }
+
+  function textoDias(numero) {
+    if (numero == null || !isFinite(numero) || numero < 0) {
+      return '—';
+    }
+    return numero + (numero === 1 ? ' día' : ' días');
+  }
+
+  function hoyISO() {
+    if (dashboardDatos && esFechaISO(dashboardDatos.hoy)) {
+      return dashboardDatos.hoy;
+    }
+    var hoy = new Date();
+    return (
+      hoy.getFullYear() +
+      '-' +
+      ('0' + (hoy.getMonth() + 1)).slice(-2) +
+      '-' +
+      ('0' + hoy.getDate()).slice(-2)
+    );
+  }
+
+  function textoOrdenNumero(valor) {
+    var texto = String(valor == null ? '' : valor).trim();
+    var numero = parseFloat(texto);
+    if (texto !== '' && !isNaN(numero)) {
+      return '0' + ('000000000000' + Math.round(numero * 1000)).slice(-12);
+    }
+    return 'z' + texto.toLowerCase();
+  }
+
+  function insignia(clase, texto) {
+    return '<span class="insignia insignia--' + clase + '">' + escaparHtml(texto) + '</span>';
+  }
+
+  function insigniaEstado(estado) {
+    var texto = String(estado == null ? '' : estado).trim();
+    var normal = normalizarTexto(texto);
+    if (!texto) {
+      return insignia('sin', 'Sin registros');
+    }
+    if (normal === 'disponible') {
+      return insignia('disponible', texto);
+    }
+    if (normal === 'asignado') {
+      return insignia('asignado', texto);
+    }
+    return insignia('sin', texto);
+  }
+
+  function textoTabla(valor) {
+    var texto = valor == null ? '' : String(valor);
+    return escaparHtml(texto || '—');
+  }
+
+  function tablaDataTablesDisponible() {
+    return Boolean(window.jQuery && window.jQuery.fn && window.jQuery.fn.DataTable);
+  }
+
+  function idiomaDataTables() {
+    return {
+      search: 'Buscar:',
+      lengthMenu: 'Mostrar _MENU_ registros',
+      info: 'Mostrando _START_ a _END_ de _TOTAL_ registros',
+      infoEmpty: 'Mostrando 0 a 0 de 0 registros',
+      infoFiltered: '(filtrado de _MAX_ registros en total)',
+      zeroRecords: 'No se encontraron registros.',
+      emptyTable: 'No hay registros para mostrar.',
+      paginate: { first: 'Primera', previous: 'Anterior', next: 'Siguiente', last: 'Última' }
+    };
+  }
+
+  function aplicarTablaDashboard(clave, columnas, filas, opciones) {
+    opciones = opciones || {};
+    var elemento = document.getElementById('tabla-dashboard-' + clave);
+    if (!elemento) {
+      return;
+    }
+
+    if (tablaDataTablesDisponible()) {
+      var $ = window.jQuery;
+      if (!tablasDashboard[clave]) {
+        tablasDashboard[clave] = $(elemento).DataTable({
+          data: filas,
+          columns: columnas,
+          language: idiomaDataTables(),
+          autoWidth: false,
+          responsive: Boolean($.fn.dataTable.Responsive),
+          pageLength: 10,
+          lengthMenu: [10, 25, 50, 100],
+          order: opciones.order || [],
+          columnDefs: opciones.columnDefs || []
+        });
+      } else {
+        tablasDashboard[clave].clear();
+        tablasDashboard[clave].rows.add(filas);
+        tablasDashboard[clave].search('');
+        tablasDashboard[clave].draw();
+      }
+      return;
+    }
+
+    pintarTablaSimple(elemento, columnas, filas);
+  }
+
+  function pintarTablaSimple(elemento, columnas, filas) {
+    var cuerpo = elemento.querySelector('tbody');
+    if (!cuerpo) {
+      return;
+    }
+    cuerpo.innerHTML = '';
+    if (!filas.length) {
+      var vacia = document.createElement('tr');
+      var celdaVacia = document.createElement('td');
+      celdaVacia.colSpan = columnas.length;
+      celdaVacia.textContent = 'No hay registros para mostrar.';
+      vacia.appendChild(celdaVacia);
+      cuerpo.appendChild(vacia);
+      return;
+    }
+    filas.forEach(function (fila) {
+      var tr = document.createElement('tr');
+      columnas.forEach(function (columna) {
+        var td = document.createElement('td');
+        var valor = fila[columna.data];
+        td.innerHTML = columna.render
+          ? columna.render(valor, 'display', fila)
+          : escaparHtml(valor);
+        tr.appendChild(td);
+      });
+      cuerpo.appendChild(tr);
+    });
+  }
+
+  function ajustarTablaDashboard(clave) {
+    var tabla = tablasDashboard[clave];
+    if (!tabla) {
+      return;
+    }
+    try {
+      tabla.columns.adjust();
+      if (tabla.responsive && tabla.responsive.recalc) {
+        tabla.responsive.recalc();
+      }
+    } catch (error) {
+      // Sin ajuste: la tabla igual se ve.
+    }
+  }
+
+  function compararNumeroTerritorio(a, b) {
+    var numeroA = parseFloat(a.numero);
+    var numeroB = parseFloat(b.numero);
+    if (!isNaN(numeroA) && !isNaN(numeroB) && numeroA !== numeroB) {
+      return numeroA - numeroB;
+    }
+    return String(a.numero || '').localeCompare(String(b.numero || ''));
+  }
+
+  function columnaNumero() {
+    return {
+      data: 'numero',
+      render: function (valor, tipo) {
+        if (tipo === 'display') {
+          return textoTabla(valor);
+        }
+        return textoOrdenNumero(valor);
+      }
+    };
+  }
+
+  function columnaNombre(campo) {
+    return {
+      data: campo,
+      render: function (valor) {
+        return textoTabla(valor);
+      }
+    };
+  }
+
+  function columnaFecha(campo, textoVacio) {
+    return {
+      data: campo,
+      render: function (valor, tipo) {
+        var fecha = esFechaISO(valor) ? valor : '';
+        if (tipo === 'display') {
+          return escaparHtml(formatearFechaCorta(fecha) || textoVacio || '—');
+        }
+        return fecha;
+      }
+    };
+  }
+
+  function columnaDia(campo) {
+    return {
+      data: campo,
+      render: function (valor, tipo) {
+        var dia = esFechaISO(valor) ? nombreDiaSemana(valor) : '';
+        if (tipo === 'display') {
+          return escaparHtml(dia || '—');
+        }
+        return dia;
+      }
+    };
+  }
+
+  function columnaDias(campoOrden, campoTexto) {
+    return {
+      data: campoOrden,
+      render: function (valor, tipo, fila) {
+        if (tipo === 'display') {
+          return escaparHtml(fila[campoTexto] || textoDias(valor));
+        }
+        return Number(valor) || 0;
+      }
+    };
+  }
+
+  function ultimaCompletadaPorTerritorio() {
+    var mapa = {};
+    var asignaciones = (dashboardDatos && dashboardDatos.asignaciones) || [];
+    asignaciones.forEach(function (asignacion) {
+      if (!esFechaISO(asignacion.fechaCompletado)) {
+        return;
+      }
+      var clave = normalizarTexto(asignacion.territorioId);
+      if (!clave) {
+        return;
+      }
+      if (!mapa[clave] || asignacion.fechaCompletado > mapa[clave]) {
+        mapa[clave] = asignacion.fechaCompletado;
+      }
+    });
+    return mapa;
+  }
+
+  function pintarTerritoriosDashboard(datos) {
+    var ultimas = ultimaCompletadaPorTerritorio();
+    var filas = (datos.territorios || []).map(function (territorio) {
+      return {
+        numero: territorio.numero,
+        nombre: territorio.nombre,
+        estado: territorio.estado,
+        _ultimaFecha: ultimas[normalizarTexto(territorio.id)] || ''
+      };
+    });
+    filas.sort(compararNumeroTerritorio);
+
+    var columnas = [
+      columnaNumero(),
+      columnaNombre('nombre'),
+      {
+        data: 'estado',
+        render: function (valor, tipo) {
+          return tipo === 'display' ? insigniaEstado(valor) : String(valor || '');
+        }
+      },
+      columnaFecha('_ultimaFecha', 'Sin registros'),
+      columnaDia('_ultimaFecha')
+    ];
+
+    aplicarTablaDashboard('territorios', columnas, filas, {
+      order: [[0, 'asc']],
+      columnDefs: [
+        { targets: 0, type: 'string' },
+        { targets: 3, type: 'string' },
+        { targets: 4, type: 'string' }
+      ]
+    });
+  }
+
+  function pintarDisponiblesDashboard(datos) {
+    var ultimas = ultimaCompletadaPorTerritorio();
+    var hoy = hoyISO();
+    var filas = [];
+
+    (datos.territorios || []).forEach(function (territorio) {
+      if (normalizarTexto(territorio.estado) !== 'disponible') {
+        return;
+      }
+      var ultima = ultimas[normalizarTexto(territorio.id)] || '';
+      var dias = null;
+      if (ultima) {
+        dias = diasDesdeHasta(ultima, hoy);
+        if (dias !== null && dias < 0) {
+          dias = 0;
+        }
+      }
+      filas.push({
+        numero: territorio.numero,
+        nombre: territorio.nombre,
+        _ultimaFecha: ultima,
+        _diasOrden: dias === null ? 999999999 : dias,
+        _diasTexto: dias === null ? 'Nunca completado' : textoDias(dias)
+      });
+    });
+
+    filas.sort(function (a, b) {
+      if (b._diasOrden !== a._diasOrden) {
+        return b._diasOrden - a._diasOrden;
+      }
+      return compararNumeroTerritorio(a, b);
+    });
+
+    var columnas = [
+      columnaNumero(),
+      columnaNombre('nombre'),
+      columnaFecha('_ultimaFecha', 'Nunca completado'),
+      columnaDia('_ultimaFecha'),
+      columnaDias('_diasOrden', '_diasTexto')
+    ];
+
+    aplicarTablaDashboard('disponibles', columnas, filas, {
+      order: [[4, 'desc']],
+      columnDefs: [
+        { targets: 0, type: 'string' },
+        { targets: 2, type: 'string' },
+        { targets: 3, type: 'string' },
+        { targets: 4, type: 'num' }
+      ]
+    });
+  }
+
+  function pintarAsignadosDashboard(datos) {
+    var territoriosPorId = {};
+    (datos.territorios || []).forEach(function (territorio) {
+      territoriosPorId[normalizarTexto(territorio.id)] = territorio;
+    });
+    var hermanosPorId = {};
+    (datos.hermanos || []).forEach(function (hermano) {
+      hermanosPorId[normalizarTexto(hermano.id)] = hermano;
+    });
+
+    var hoy = hoyISO();
+    var filas = [];
+
+    (datos.asignaciones || []).forEach(function (asignacion) {
+      if (asignacion.completada) {
+        return; // Solo activas: FechaCompletado vacía.
+      }
+      var territorio = territoriosPorId[normalizarTexto(asignacion.territorioId)];
+      var hermano = hermanosPorId[normalizarTexto(asignacion.hermanoId)];
+      var dias = esFechaISO(asignacion.fechaAsignacion)
+        ? diasDesdeHasta(asignacion.fechaAsignacion, hoy)
+        : null;
+      if (dias !== null && dias < 0) {
+        dias = 0;
+      }
+      filas.push({
+        numero: territorio ? territorio.numero : '',
+        nombreTerritorio: territorio ? territorio.nombre : '',
+        hermano: hermano ? hermano.nombre : '',
+        _fechaAsignacion: esFechaISO(asignacion.fechaAsignacion) ? asignacion.fechaAsignacion : '',
+        _diasOrden: dias === null ? 0 : dias,
+        _diasTexto: dias === null ? '—' : textoDias(dias)
+      });
+    });
+
+    filas.sort(function (a, b) {
+      if (b._diasOrden !== a._diasOrden) {
+        return b._diasOrden - a._diasOrden;
+      }
+      if (a._fechaAsignacion !== b._fechaAsignacion) {
+        return a._fechaAsignacion < b._fechaAsignacion ? -1 : 1;
+      }
+      return compararNumeroTerritorio(a, b);
+    });
+
+    var columnas = [
+      columnaNumero(),
+      columnaNombre('nombreTerritorio'),
+      columnaNombre('hermano'),
+      columnaFecha('_fechaAsignacion', '—'),
+      columnaDia('_fechaAsignacion'),
+      columnaDias('_diasOrden', '_diasTexto')
+    ];
+
+    aplicarTablaDashboard('asignados', columnas, filas, {
+      order: [[5, 'desc']],
+      columnDefs: [
+        { targets: 0, type: 'string' },
+        { targets: 3, type: 'string' },
+        { targets: 4, type: 'string' },
+        { targets: 5, type: 'num' }
+      ]
+    });
+  }
+
+  function pintarHermanosDashboard(datos) {
+    var filas = (datos.hermanos || []).map(function (hermano) {
+      return {
+        id: hermano.id,
+        nombre: hermano.nombre,
+        activo: Boolean(hermano.activo)
+      };
+    });
+
+    filas.sort(function (a, b) {
+      var numeroA = parseFloat(a.id);
+      var numeroB = parseFloat(b.id);
+      if (!isNaN(numeroA) && !isNaN(numeroB) && numeroA !== numeroB) {
+        return numeroA - numeroB;
+      }
+      return String(a.id || '').localeCompare(String(b.id || ''));
+    });
+
+    var columnas = [
+      {
+        data: 'id',
+        render: function (valor, tipo) {
+          if (tipo === 'display') {
+            return textoTabla(valor);
+          }
+          return textoOrdenNumero(valor);
+        }
+      },
+      columnaNombre('nombre'),
+      {
+        data: 'activo',
+        render: function (valor, tipo) {
+          if (tipo === 'display') {
+            return valor ? insignia('activo', 'Activo') : insignia('inactivo', 'Inactivo');
+          }
+          return valor ? 'Activo' : 'Inactivo';
+        }
+      }
+    ];
+
+    aplicarTablaDashboard('hermanos', columnas, filas, {
+      order: [[0, 'asc']],
+      columnDefs: [
+        { targets: 0, type: 'string' },
+        { targets: 2, type: 'string' }
+      ]
+    });
+  }
+
+  function pintarOpcionesAnio(datos) {
+    if (!estadisticaAnio) {
+      return;
+    }
+    var actual = estadisticaAnio.value;
+    var anios = {};
+    (datos.asignaciones || []).forEach(function (asignacion) {
+      if (asignacion.anioServicio) {
+        anios[asignacion.anioServicio] = true;
+      }
+    });
+    var lista = Object.keys(anios).sort();
+
+    estadisticaAnio.innerHTML = '';
+    var todos = document.createElement('option');
+    todos.value = '';
+    todos.textContent = 'Todos los años';
+    estadisticaAnio.appendChild(todos);
+
+    lista.forEach(function (anio) {
+      var opcion = document.createElement('option');
+      opcion.value = anio;
+      opcion.textContent = anio;
+      estadisticaAnio.appendChild(opcion);
+    });
+
+    estadisticaAnio.value = lista.indexOf(actual) !== -1 ? actual : '';
+  }
+
+  function calcularEstadisticas() {
+    var datos = dashboardDatos || { territorios: [], asignaciones: [], hoy: '' };
+    var anio = estadisticaAnio ? estadisticaAnio.value : '';
+    var desde = estadisticaDesde ? estadisticaDesde.value : '';
+    var hasta = estadisticaHasta ? estadisticaHasta.value : '';
+
+    var completadasPorTerritorio = {};
+    var total = 0;
+
+    (datos.asignaciones || []).forEach(function (asignacion) {
+      if (!esFechaISO(asignacion.fechaCompletado)) {
+        return; // Solo finalizaciones con fecha válida.
+      }
+      if (anio && String(asignacion.anioServicio || '') !== anio) {
+        return;
+      }
+      if (desde && asignacion.fechaCompletado < desde) {
+        return;
+      }
+      if (hasta && asignacion.fechaCompletado > hasta) {
+        return;
+      }
+
+      var clave = normalizarTexto(asignacion.territorioId);
+      var registro = completadasPorTerritorio[clave];
+      if (!registro) {
+        registro = { veces: 0, ultima: '' };
+        completadasPorTerritorio[clave] = registro;
+      }
+      registro.veces++;
+      if (!registro.ultima || asignacion.fechaCompletado > registro.ultima) {
+        registro.ultima = asignacion.fechaCompletado;
+      }
+      total++;
+    });
+
+    var hoy = hoyISO();
+    var filas = (datos.territorios || []).map(function (territorio) {
+      var registro = completadasPorTerritorio[normalizarTexto(territorio.id)] || {
+        veces: 0,
+        ultima: ''
+      };
+      var ultima = registro.ultima;
+      var dias = ultima ? diasDesdeHasta(ultima, hoy) : null;
+      if (dias !== null && dias < 0) {
+        dias = 0;
+      }
+      return {
+        numero: territorio.numero,
+        nombre: territorio.nombre,
+        veces: registro.veces,
+        _ultimaFecha: ultima,
+        _diasOrden: dias === null ? -1 : dias,
+        _diasTexto: dias === null ? '—' : textoDias(dias)
+      };
+    });
+
+    filas.sort(function (a, b) {
+      if (b.veces !== a.veces) {
+        return b.veces - a.veces;
+      }
+      return compararNumeroTerritorio(a, b);
+    });
+
+    return { filas: filas, total: total };
+  }
+
+  function actualizarEstadisticas() {
+    if (!estadisticaDesde || !estadisticaHasta || !totalCompletados || !avisoEstadisticas || !estadisticaAnio) {
+      return;
+    }
+
+    var desde = estadisticaDesde.value;
+    var hasta = estadisticaHasta.value;
+    if (desde && hasta && desde > hasta) {
+      avisoEstadisticas.textContent =
+        'La fecha «desde» no puede ser posterior a la fecha «hasta».';
+      avisoEstadisticas.hidden = false;
+      return;
+    }
+    avisoEstadisticas.textContent = '';
+    avisoEstadisticas.hidden = true;
+
+    var resultado = calcularEstadisticas();
+    totalCompletados.textContent = resultado.total;
+
+    var columnas = [
+      columnaNumero(),
+      columnaNombre('nombre'),
+      {
+        data: 'veces',
+        render: function (valor, tipo) {
+          if (tipo === 'display') {
+            return escaparHtml(String(Number(valor) || 0));
+          }
+          return Number(valor) || 0;
+        }
+      },
+      columnaFecha('_ultimaFecha', 'Sin registros'),
+      columnaDia('_ultimaFecha'),
+      columnaDias('_diasOrden', '_diasTexto')
+    ];
+
+    aplicarTablaDashboard('estadisticas', columnas, resultado.filas, {
+      order: [[2, 'desc'], [0, 'asc']],
+      columnDefs: [
+        { targets: 0, type: 'string' },
+        { targets: 2, type: 'num' },
+        { targets: 3, type: 'string' },
+        { targets: 4, type: 'string' },
+        { targets: 5, type: 'num' }
+      ]
+    });
+
+    pintarGrafico(resultado.filas);
+  }
+
+  function pintarGrafico(filas) {
+    if (!marcoGrafico || !avisoGrafico) {
+      return;
+    }
+
+    if (graficoTerritorios) {
+      graficoTerritorios.destroy();
+      graficoTerritorios = null;
+    }
+
+    var conDatos = filas
+      .filter(function (fila) {
+        return fila.veces > 0;
+      })
+      .slice(0, 10);
+
+    if (!conDatos.length) {
+      marcoGrafico.hidden = true;
+      avisoGrafico.textContent = 'Todavía no hay territorios completados en este periodo.';
+      avisoGrafico.hidden = false;
+      return;
+    }
+
+    if (typeof Chart === 'undefined') {
+      marcoGrafico.hidden = true;
+      avisoGrafico.textContent = 'No se pudo cargar el gráfico. Revisa tu conexión a internet.';
+      avisoGrafico.hidden = false;
+      return;
+    }
+
+    var canvas = document.getElementById('grafico-territorios');
+    if (!canvas || !canvas.getContext) {
+      return;
+    }
+
+    avisoGrafico.hidden = true;
+    avisoGrafico.textContent = '';
+    marcoGrafico.hidden = false;
+
+    var etiquetasCompletas = [];
+    var etiquetas = [];
+    var valores = [];
+    conDatos.forEach(function (fila) {
+      var prefijo = fila.numero ? 'N.º ' + fila.numero + ' — ' : '';
+      var completa = prefijo + (fila.nombre || 'Sin nombre');
+      etiquetasCompletas.push(completa);
+      etiquetas.push(completa.length > 22 ? completa.slice(0, 21) + '…' : completa);
+      valores.push(fila.veces);
+    });
+
+    graficoTerritorios = new Chart(canvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: etiquetas,
+        datasets: [
+          {
+            label: 'Veces completado',
+            data: valores,
+            backgroundColor: COLORES_GRAFICO,
+            borderRadius: 6,
+            maxBarThickness: 46
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: { beginAtZero: true, ticks: { precision: 0 } },
+          x: { ticks: { autoSkip: false, maxRotation: 60, minRotation: 0 } }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: function (items) {
+                var indice = items.length ? items[0].dataIndex : 0;
+                return etiquetasCompletas[indice] || '';
+              },
+              label: function (contexto) {
+                return 'Completados: ' + contexto.parsed.y;
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function pintarDashboard() {
+    var datos = dashboardDatos || { territorios: [], hermanos: [], asignaciones: [], hoy: '' };
+    pintarTerritoriosDashboard(datos);
+    pintarDisponiblesDashboard(datos);
+    pintarAsignadosDashboard(datos);
+    pintarHermanosDashboard(datos);
+    pintarOpcionesAnio(datos);
+    actualizarEstadisticas();
+  }
+
+  function mostrarEstadoDashboard(texto) {
+    if (!textoEstadoDashboard) {
+      return;
+    }
+    textoEstadoDashboard.textContent = texto || '';
+    textoEstadoDashboard.hidden = !texto;
+  }
+
+  function bloquearActualizarDashboard(bloqueado) {
+    if (!btnActualizarDashboard) {
+      return;
+    }
+    btnActualizarDashboard.disabled = bloqueado;
+    btnActualizarDashboard.textContent = bloqueado ? 'Actualizando…' : 'Actualizar';
+  }
+
+  function cargarDashboard(manual) {
+    if (cargandoDashboard) {
+      return;
+    }
+    ocultarAvisoResumen();
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      mostrarEstadoDashboard('Sin conexión con el servidor.');
+      return;
+    }
+
+    cargandoDashboard = true;
+    bloquearActualizarDashboard(true);
+    mostrarEstadoDashboard(manual ? 'Actualizando datos…' : 'Cargando datos…');
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        cargandoDashboard = false;
+        bloquearActualizarDashboard(false);
+
+        if (!respuesta || !respuesta.ok) {
+          limpiarResumen();
+          mostrarEstadoDashboard('');
+          mostrarAvisoResumen(
+            (respuesta && respuesta.mensaje) || 'No pude leer los datos del dashboard.'
+          );
+          return;
+        }
+
+        dashboardDatos = {
+          hoy: respuesta.hoy || '',
+          territorios: respuesta.territorios || [],
+          hermanos: respuesta.hermanos || [],
+          asignaciones: respuesta.asignaciones || []
+        };
+
+        pintarNumero(
+          'territorios',
+          respuesta.totalTerritorios != null
+            ? respuesta.totalTerritorios
+            : dashboardDatos.territorios.length
+        );
+        pintarNumero('asignados', respuesta.asignados);
+        pintarNumero('disponibles', respuesta.disponibles);
+        pintarNumero(
+          'hermanos',
+          respuesta.totalHermanos != null
+            ? respuesta.totalHermanos
+            : dashboardDatos.hermanos.length
+        );
+
+        pintarDashboard();
+        mostrarEstadoDashboard(manual ? 'Datos actualizados.' : '');
+      })
+      .withFailureHandler(function (error) {
+        cargandoDashboard = false;
+        bloquearActualizarDashboard(false);
+        limpiarResumen();
+        mostrarEstadoDashboard('');
+        mostrarAvisoResumen(
+          (error && error.message) || 'No pude leer los datos del dashboard.'
+        );
+      })
+      .obtenerDatosDashboard({ token: tokenSesion });
+  }
+
+  function limpiarDashboard() {
+    dashboardDatos = null;
+    panelDashboardActivo = '';
+    actualizarPanelesDashboard();
+
+    TABLAS_DASHBOARD.forEach(function (clave) {
+      var tabla = tablasDashboard[clave];
+      if (tabla) {
+        try {
+          tabla.clear().draw();
+        } catch (error) {
+          // La tabla se vuelve a llenar al cargar los datos.
+        }
+      } else {
+        var elemento = document.getElementById('tabla-dashboard-' + clave);
+        var cuerpo = elemento ? elemento.querySelector('tbody') : null;
+        if (cuerpo) {
+          cuerpo.innerHTML = '';
+        }
+      }
+    });
+
+    if (graficoTerritorios) {
+      graficoTerritorios.destroy();
+      graficoTerritorios = null;
+    }
+    if (totalCompletados) {
+      totalCompletados.textContent = '–';
+    }
+    if (estadisticaAnio) {
+      estadisticaAnio.innerHTML = '';
+      var todos = document.createElement('option');
+      todos.value = '';
+      todos.textContent = 'Todos los años';
+      estadisticaAnio.appendChild(todos);
+    }
+    if (estadisticaDesde) {
+      estadisticaDesde.value = '';
+    }
+    if (estadisticaHasta) {
+      estadisticaHasta.value = '';
+    }
+    if (avisoEstadisticas) {
+      avisoEstadisticas.textContent = '';
+      avisoEstadisticas.hidden = true;
+    }
+    if (avisoGrafico) {
+      avisoGrafico.textContent = '';
+      avisoGrafico.hidden = true;
+    }
+    if (marcoGrafico) {
+      marcoGrafico.hidden = true;
+    }
+    mostrarEstadoDashboard('');
+  }
+
+  function alternarPanelDashboard(nombre) {
+    if (!nombre) {
+      return;
+    }
+    panelDashboardActivo = panelDashboardActivo === nombre ? '' : nombre;
+    actualizarPanelesDashboard();
+    if (panelDashboardActivo) {
+      var clave = panelDashboardActivo;
+      setTimeout(function () {
+        ajustarTablaDashboard(clave);
+      }, 0);
+    }
+  }
+
+  function cerrarPanelesDashboard() {
+    panelDashboardActivo = '';
+    actualizarPanelesDashboard();
+  }
+
+  function actualizarPanelesDashboard() {
+    tarjetasDashboard.forEach(function (tarjeta) {
+      var activo = tarjeta.getAttribute('data-panel') === panelDashboardActivo;
+      tarjeta.classList.toggle('tarjeta--activa', activo);
+      tarjeta.setAttribute('aria-expanded', activo ? 'true' : 'false');
+    });
+    panelesDashboard.forEach(function (panel) {
+      panel.hidden = panel.getAttribute('data-panel') !== panelDashboardActivo;
+    });
+  }
+
   /* ---------- Menú lateral ---------- */
 
   function abrirMenu() {
@@ -2121,6 +3551,10 @@ h2 {
     });
 
     tituloPantalla.textContent = SECCIONES[nombre];
+
+    if (nombre === 'dashboard') {
+      cargarDashboard(false);
+    }
 
     if (nombre === 'territorios') {
       cargarTerritorios();

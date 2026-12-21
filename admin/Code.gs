@@ -197,6 +197,81 @@ function obtenerResumen() {
 }
 
 /**
+ * Datos completos para el panel del dashboard (solo lectura).
+ * Requiere una sesión válida: datos = { token: "..." }.
+ * Devuelve territorios, hermanos y asignaciones ya normalizados.
+ * Las fechas se devuelven como texto AAAA-MM-DD (hora de Ecuador).
+ */
+function obtenerDatosDashboard(datos) {
+  datos = datos || {};
+  if (!sesionValida(datos.token)) {
+    return { ok: false, mensaje: 'Tu sesión terminó. Vuelve a entrar.' };
+  }
+
+  var territorios;
+  var hermanos;
+  var asignaciones;
+
+  try {
+    territorios = leerTabla(NOMBRE_HOJA_TERRITORIOS);
+    hermanos = leerTabla(NOMBRE_HOJA_HERMANOS);
+    asignaciones = leerTabla(NOMBRE_HOJA_ASIGNACIONES);
+  } catch (error) {
+    return { ok: false, mensaje: String(error.message || error) };
+  }
+
+  var asignados = 0;
+  var disponibles = 0;
+
+  var listaTerritorios = territorios.map(function (territorio) {
+    var estado = textoLimpio(territorio.estado);
+    if (normalizar(estado) === 'asignado') {
+      asignados++;
+    } else if (normalizar(estado) === 'disponible') {
+      disponibles++;
+    }
+    return {
+      id: textoLimpio(territorio.id),
+      numero: textoLimpio(territorio.numeroterritorio),
+      nombre: textoLimpio(territorio.nombre),
+      estado: estado
+    };
+  });
+
+  var listaHermanos = hermanos.map(function (hermano) {
+    return {
+      id: textoLimpio(hermano.id),
+      nombre: textoLimpio(hermano.nombre),
+      activo: esHermanoActivo(hermano.activo)
+    };
+  });
+
+  var listaAsignaciones = asignaciones.map(function (fila) {
+    return {
+      id: textoLimpio(fila.id),
+      territorioId: textoLimpio(fila.territorioid),
+      hermanoId: textoLimpio(fila.hermanoid),
+      fechaAsignacion: fechaISODeCelda(fila.fechaasignacion),
+      fechaCompletado: fechaISODeCelda(fila.fechacompletado),
+      completada: textoLimpio(fila.fechacompletado) !== '',
+      anioServicio: anioDeCelda(fila.anoservicio)
+    };
+  });
+
+  return {
+    ok: true,
+    hoy: fechaDeHoy(),
+    totalTerritorios: listaTerritorios.length,
+    asignados: asignados,
+    disponibles: disponibles,
+    totalHermanos: listaHermanos.length,
+    territorios: listaTerritorios,
+    hermanos: listaHermanos,
+    asignaciones: listaAsignaciones
+  };
+}
+
+/**
  * Lee una hoja y devuelve una lista de filas con los encabezados como llaves.
  * Los encabezados se pasan a minúsculas y sin acentos: "Estado" queda "estado".
  * Las filas vacías se ignoran.
@@ -1346,6 +1421,84 @@ function textoFecha(valor) {
       '-' +
       ('0' + valor.getDate()).slice(-2)
     );
+  }
+  return String(valor).trim();
+}
+
+/**
+ * Texto simple de una celda: sin espacios en los extremos y sin valores nulos.
+ * Si la celda trae una fecha (Date), la devuelve como AAAA-MM-DD.
+ */
+function textoLimpio(valor) {
+  if (valor == null) {
+    return '';
+  }
+  if (Object.prototype.toString.call(valor) === '[object Date]') {
+    if (isNaN(valor.getTime())) {
+      return '';
+    }
+    return (
+      valor.getFullYear() +
+      '-' +
+      ('0' + (valor.getMonth() + 1)).slice(-2) +
+      '-' +
+      ('0' + valor.getDate()).slice(-2)
+    );
+  }
+  return String(valor).trim();
+}
+
+/**
+ * Fecha de una celda como texto AAAA-MM-DD.
+ * Acepta una fecha de Sheets (Date), "AAAA-MM-DD" o "DD/MM/AAAA".
+ * Si la celda no tiene una fecha válida, devuelve "".
+ */
+function fechaISODeCelda(valor) {
+  if (valor == null || valor === '') {
+    return '';
+  }
+
+  if (Object.prototype.toString.call(valor) === '[object Date]') {
+    if (isNaN(valor.getTime())) {
+      return '';
+    }
+    var isoFecha = textoLimpio(valor);
+    return esFechaValida(isoFecha) ? isoFecha : '';
+  }
+
+  var texto = String(valor).trim();
+  if (!texto) {
+    return '';
+  }
+
+  var conGuiones = texto.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+  if (conGuiones) {
+    var iso1 = conGuiones[1] + '-' + conGuiones[2] + '-' + conGuiones[3];
+    return esFechaValida(iso1) ? iso1 : '';
+  }
+
+  var conBarras = texto.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (conBarras) {
+    var iso2 =
+      conBarras[3] + '-' + ('0' + conBarras[2]).slice(-2) + '-' + ('0' + conBarras[1]).slice(-2);
+    return esFechaValida(iso2) ? iso2 : '';
+  }
+
+  return '';
+}
+
+/**
+ * Año de servicio de una celda como texto simple.
+ */
+function anioDeCelda(valor) {
+  if (valor == null) {
+    return '';
+  }
+  if (Object.prototype.toString.call(valor) === '[object Date]') {
+    if (isNaN(valor.getTime())) {
+      return '';
+    }
+    return String(valor.getFullYear());
   }
   return String(valor).trim();
 }
