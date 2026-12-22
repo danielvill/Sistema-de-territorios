@@ -1,0 +1,844 @@
+    <!-- Vista del panel: menú lateral, tarjetas de resumen y secciones. -->
+<section id="vista-dashboard" class="vista">
+  <div class="disposicion">
+
+    <aside id="menu-lateral" class="menu-lateral" aria-label="Menú principal">
+      <div class="menu-lateral__cabecera">
+        <span class="menu-lateral__marca">Territorios</span>
+        <button id="btn-cerrar-menu" class="boton-icono" type="button" aria-label="Cerrar menú">✕</button>
+      </div>
+
+      <nav class="menu-lateral__nav">
+        <a class="menu-lateral__enlace menu-lateral__enlace--activo" href="#" data-pantalla="dashboard">Dashboard</a>
+        <a class="menu-lateral__enlace" href="#" data-pantalla="territorios">Administrar Territorios</a>
+        <a class="menu-lateral__enlace" href="#" data-pantalla="hermanos">Hermanos</a>
+        <a class="menu-lateral__enlace" href="#" data-pantalla="asignaciones">Asignaciones</a>
+        <a class="menu-lateral__enlace" href="#" data-pantalla="historial">Historial</a>
+        <a class="menu-lateral__enlace" href="#" data-pantalla="mapa">Mapa</a>
+        <a class="menu-lateral__enlace" href="#" data-pantalla="pdf">PDF</a>
+      </nav>
+
+      <button id="btn-salir" class="menu-lateral__salir" type="button">Salir</button>
+    </aside>
+
+    <div id="fondo-menu" class="fondo-menu" hidden></div>
+
+    <div class="principal">
+      <header class="barra">
+        <button
+          id="btn-abrir-menu"
+          class="boton-icono barra__menu"
+          type="button"
+          aria-label="Abrir menú"
+          aria-expanded="false">☰</button>
+        <h1 id="titulo-pantalla" class="barra__titulo">Dashboard</h1>
+        <span id="usuario-activo" class="barra__usuario"></span>
+      </header>
+
+      <main class="contenido">
+        <div id="pantalla-dashboard" class="pantalla pantalla--activa">
+          <p id="aviso-resumen" class="mensaje mensaje--error" role="alert" hidden></p>
+
+          <div class="tablero__cabecera">
+            <p class="tablero__ayuda">Toca una tarjeta para ver los registros que representa.</p>
+            <button id="btn-actualizar-dashboard" class="boton boton--secundario boton--pequeno" type="button">
+              Actualizar
+            </button>
+          </div>
+          <p id="texto-estado-dashboard" class="aviso" role="status" hidden></p>
+
+          <div class="tarjetas">
+            <button
+              id="tarjeta-btn-territorios"
+              class="tarjeta tarjeta--accion"
+              type="button"
+              data-panel="territorios"
+              aria-expanded="false"
+              aria-controls="panel-dashboard-territorios">
+              <span class="tarjeta__etiqueta">Total de territorios</span>
+              <span id="tarjeta-territorios" class="tarjeta__numero">–</span>
+              <span class="tarjeta__ver">Ver detalle</span>
+            </button>
+            <button
+              id="tarjeta-btn-asignados"
+              class="tarjeta tarjeta--accion"
+              type="button"
+              data-panel="asignados"
+              aria-expanded="false"
+              aria-controls="panel-dashboard-asignados">
+              <span class="tarjeta__etiqueta">Territorios asignados</span>
+              <span id="tarjeta-asignados" class="tarjeta__numero">–</span>
+              <span class="tarjeta__ver">Ver detalle</span>
+            </button>
+            <button
+              id="tarjeta-btn-disponibles"
+              class="tarjeta tarjeta--accion"
+              type="button"
+              data-panel="disponibles"
+              aria-expanded="false"
+              aria-controls="panel-dashboard-disponibles">
+              <span class="tarjeta__etiqueta">Territorios disponibles</span>
+              <span id="tarjeta-disponibles" class="tarjeta__numero">–</span>
+              <span class="tarjeta__ver">Ver detalle</span>
+            </button>
+            <button
+              id="tarjeta-btn-hermanos"
+              class="tarjeta tarjeta--accion"
+              type="button"
+              data-panel="hermanos"
+              aria-expanded="false"
+              aria-controls="panel-dashboard-hermanos">
+              <span class="tarjeta__etiqueta">Total de hermanos</span>
+              <span id="tarjeta-hermanos" class="tarjeta__numero">–</span>
+              <span class="tarjeta__ver">Ver detalle</span>
+            </button>
+          </div>
+
+          <div id="paneles-dashboard" class="paneles-dashboard">
+            <section
+              id="panel-dashboard-territorios"
+              class="panel-dashboard"
+              data-panel="territorios"
+              aria-labelledby="titulo-panel-territorios"
+              hidden>
+              <div class="panel-dashboard__cabecera">
+                <h3 id="titulo-panel-territorios" class="bloque-activas__titulo">Total de territorios</h3>
+                <button class="boton boton--secundario boton--pequeno" type="button" data-cerrar-panel>Cerrar</button>
+              </div>
+              <div class="dt-envoltura">
+                <table id="tabla-dashboard-territorios" class="dt-tabla">
+                  <thead>
+                    <tr>
+                      <th>Número</th>
+                      <th>Nombre</th>
+                      <th>Estado</th>
+                      <th>Última fecha completada</th>
+                      <th>Día de la semana</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section
+              id="panel-dashboard-disponibles"
+              class="panel-dashboard"
+              data-panel="disponibles"
+              aria-labelledby="titulo-panel-disponibles"
+              hidden>
+              <div class="panel-dashboard__cabecera">
+                <h3 id="titulo-panel-disponibles" class="bloque-activas__titulo">Territorios disponibles</h3>
+                <button class="boton boton--secundario boton--pequeno" type="button" data-cerrar-panel>Cerrar</button>
+              </div>
+              <div class="dt-envoltura">
+                <table id="tabla-dashboard-disponibles" class="dt-tabla">
+                  <thead>
+                    <tr>
+                      <th>Número</th>
+                      <th>Nombre</th>
+                      <th>Última fecha completada</th>
+                      <th>Día de la semana</th>
+                      <th>Días desde la última finalización</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section
+              id="panel-dashboard-asignados"
+              class="panel-dashboard"
+              data-panel="asignados"
+              aria-labelledby="titulo-panel-asignados"
+              hidden>
+              <div class="panel-dashboard__cabecera">
+                <h3 id="titulo-panel-asignados" class="bloque-activas__titulo">Territorios asignados</h3>
+                <button class="boton boton--secundario boton--pequeno" type="button" data-cerrar-panel>Cerrar</button>
+              </div>
+              <div class="dt-envoltura">
+                <table id="tabla-dashboard-asignados" class="dt-tabla">
+                  <thead>
+                    <tr>
+                      <th>Número</th>
+                      <th>Nombre del territorio</th>
+                      <th>Hermano asignado</th>
+                      <th>Fecha de asignación</th>
+                      <th>Día de la semana</th>
+                      <th>Días transcurridos</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section
+              id="panel-dashboard-hermanos"
+              class="panel-dashboard"
+              data-panel="hermanos"
+              aria-labelledby="titulo-panel-hermanos"
+              hidden>
+              <div class="panel-dashboard__cabecera">
+                <h3 id="titulo-panel-hermanos" class="bloque-activas__titulo">Total de hermanos</h3>
+                <button class="boton boton--secundario boton--pequeno" type="button" data-cerrar-panel>Cerrar</button>
+              </div>
+              <div class="dt-envoltura">
+                <table id="tabla-dashboard-hermanos" class="dt-tabla">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Nombre</th>
+                      <th>Activo</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <section id="seccion-estadisticas" class="bloque-estadisticas" aria-labelledby="titulo-estadisticas">
+            <h2 id="titulo-estadisticas" class="pantalla__titulo">Estadísticas de territorios</h2>
+            <p class="aviso">
+              Cuenta solo las asignaciones con fecha de completado válida. No cuenta las asignaciones que siguen abiertas.
+            </p>
+
+            <p id="aviso-estadisticas" class="mensaje mensaje--error" role="alert" hidden></p>
+
+            <div class="filtros filtros--estadisticas">
+              <div class="campo">
+                <label class="campo__etiqueta" for="estadistica-anio">Año de servicio</label>
+                <select id="estadistica-anio" class="campo__entrada">
+                  <option value="">Todos los años</option>
+                </select>
+              </div>
+              <div class="campo">
+                <label class="campo__etiqueta" for="estadistica-desde">Fecha desde</label>
+                <input id="estadistica-desde" class="campo__entrada" type="date">
+              </div>
+              <div class="campo">
+                <label class="campo__etiqueta" for="estadistica-hasta">Fecha hasta</label>
+                <input id="estadistica-hasta" class="campo__entrada" type="date">
+              </div>
+              <div class="filtros__acciones">
+                <button id="btn-limpiar-estadisticas" class="boton boton--secundario" type="button">
+                  Limpiar filtros
+                </button>
+              </div>
+            </div>
+
+            <p class="estadisticas__total">
+              Completados en el periodo: <strong id="total-completados">–</strong>
+            </p>
+
+            <div class="estadisticas__grafico">
+              <h3 class="bloque-activas__titulo">TERRITORIOS MÁS TRABAJADOS</h3>
+              <p id="aviso-grafico" class="aviso" hidden></p>
+              <div id="grafico-marco" class="grafico__marco" hidden>
+                <canvas id="grafico-territorios" role="img" aria-label="Gráfico de barras de los territorios más trabajados"></canvas>
+              </div>
+              <p class="campo__ayuda">
+                Se muestran los 10 territorios con más finalizaciones. El listado completo está en la tabla estadística.
+              </p>
+            </div>
+
+            <h3 class="bloque-activas__titulo">Tabla estadística</h3>
+            <div class="dt-envoltura">
+              <table id="tabla-dashboard-estadisticas" class="dt-tabla">
+                <thead>
+                  <tr>
+                    <th>Número</th>
+                    <th>Nombre</th>
+                    <th>Veces completado</th>
+                    <th>Última fecha completada</th>
+                    <th>Día de la semana</th>
+                    <th>Días desde la última finalización</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <div id="pantalla-territorios" class="pantalla">
+          <div class="territorios-cuadricula">
+          <section class="bloque-territorios-form" aria-labelledby="titulo-form-territorio">
+            <h2 id="titulo-form-territorio" class="pantalla__titulo">Nuevo territorio</h2>
+
+            <p id="mensaje-territorio" class="mensaje" role="alert" hidden></p>
+
+            <form id="form-territorio" class="formulario" novalidate>
+              <input id="territorio-id" type="hidden">
+              <input id="territorio-geojson" type="hidden">
+
+              <div class="campo">
+                <label class="campo__etiqueta" for="territorio-numero">Número de territorio</label>
+                <input
+                  id="territorio-numero"
+                  class="campo__entrada"
+                  type="text"
+                  inputmode="text"
+                  placeholder="Ej.: 12"
+                  required>
+              </div>
+
+              <div class="campo">
+                <label class="campo__etiqueta" for="territorio-nombre">Nombre</label>
+                <input
+                  id="territorio-nombre"
+                  class="campo__entrada"
+                  type="text"
+                  placeholder="Nombre o zona del territorio"
+                  required>
+              </div>
+
+              <div class="campo">
+                <label class="campo__etiqueta" for="territorio-link">
+                  Enlace de Google Maps (opcional)
+                </label>
+                <input
+                  id="territorio-link"
+                  class="campo__entrada"
+                  type="url"
+                  inputmode="url"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  placeholder="https://maps.app.goo.gl/…">
+              </div>
+
+              <div id="campo-coordenadas" class="campo">
+                <label class="campo__etiqueta" for="territorio-coordenadas">
+                  Coordenadas simples (opcional)
+                </label>
+                <input
+                  id="territorio-coordenadas"
+                  class="campo__entrada"
+                  type="text"
+                  inputmode="decimal"
+                  placeholder="Ej.: 14.6349, -90.5069">
+                <p class="campo__ayuda">Latitud, longitud. Si cargas un polígono KML, se usa el polígono.</p>
+              </div>
+
+              <div class="campo">
+                <label class="campo__etiqueta" for="territorio-kml">
+                  Código KML del polígono (opcional)
+                </label>
+                <textarea
+                  id="territorio-kml"
+                  class="campo__entrada campo__entrada--kml"
+                  rows="5"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  placeholder="Pega aquí el bloque &lt;Placemark&gt;…&lt;/Placemark&gt; o el KML completo"></textarea>
+                <p class="campo__ayuda">
+                  Se convierte a GeoJSON y se guarda en la columna Coordenadas. Acepta Polygon y MultiPolygon.
+                </p>
+              </div>
+
+              <div class="kml-acciones">
+                <button id="btn-procesar-kml" class="boton boton--secundario" type="button">
+                  Procesar KML
+                </button>
+                <button id="btn-quitar-poligono" class="boton boton--secundario" type="button" hidden>
+                  Quitar polígono
+                </button>
+              </div>
+
+              <p id="estado-kml" class="mensaje" role="status" hidden></p>
+
+              <div class="formulario__acciones">
+                <button id="btn-guardar-territorio" class="boton boton--principal" type="submit">
+                  Guardar
+                </button>
+                <button
+                  id="btn-cancelar-territorio"
+                  class="boton boton--secundario"
+                  type="button"
+                  hidden>
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section id="bloque-visor" class="bloque-territorios-mapa" aria-labelledby="titulo-visor">
+            <h3 id="titulo-visor" class="bloque-activas__titulo">Visor de territorios</h3>
+            <p id="texto-visor" class="aviso">
+              Selecciona «Ver en mapa» en un territorio de la lista, o pega un KML y pulsa «Procesar KML» para ver la vista previa.
+            </p>
+            <div id="mapa-territorio" class="visor__mapa" hidden></div>
+            <div class="visor__acciones">
+              <button id="btn-ver-google" class="boton boton--principal" type="button" hidden>
+                VER EN GOOGLE MAPS
+              </button>
+              <a id="btn-abrir-google" class="boton boton--secundario" target="_blank" rel="noopener" hidden>
+                Abrir en Google Maps
+              </a>
+            </div>
+            <p id="mensaje-visor-google" class="mensaje visor__mensaje" role="status" hidden></p>
+            <div id="alternativa-google" class="visor__alternativa" hidden>
+              <p class="aviso">
+                Si el mapa general no se centra en el territorio, puedes abrirlo en Google Maps:
+              </p>
+              <a id="enlace-alternativa-google" class="boton boton--secundario" target="_blank" rel="noopener">
+                Abrir en Google Maps
+              </a>
+            </div>
+          </section>
+          </div>
+
+          <section class="bloque-territorios-lista" aria-labelledby="titulo-lista-territorios">
+            <h3 id="titulo-lista-territorios" class="bloque-activas__titulo">Territorios registrados</h3>
+
+            <form id="form-buscar-territorios" class="filtros filtros--uno" novalidate>
+              <div class="campo">
+                <label class="campo__etiqueta" for="buscar-territorio-numero">Buscar por número</label>
+                <input
+                  id="buscar-territorio-numero"
+                  class="campo__entrada"
+                  type="search"
+                  placeholder="Ej.: 12">
+              </div>
+
+              <div class="filtros__acciones">
+                <button id="btn-buscar-territorios" class="boton boton--principal" type="submit">
+                  Buscar
+                </button>
+                <button id="btn-limpiar-territorios" class="boton boton--secundario" type="button">
+                  Limpiar
+                </button>
+              </div>
+            </form>
+
+            <p id="aviso-territorios" class="mensaje mensaje--error" role="alert" hidden></p>
+            <p id="texto-territorios" class="aviso"></p>
+
+            <div class="tabla-envoltura">
+              <table id="tabla-territorios" class="tabla">
+                <thead>
+                  <tr>
+                    <th scope="col">Número</th>
+                    <th scope="col">Nombre</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Mapa</th>
+                    <th scope="col">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="cuerpo-territorios"></tbody>
+              </table>
+            </div>
+
+            <p id="territorios-vacio" class="aviso" hidden>No hay territorios registrados.</p>
+          </section>
+        </div>
+
+        <div id="pantalla-asignaciones" class="pantalla">
+          <h2 class="pantalla__titulo">Nueva asignación</h2>
+
+          <p id="mensaje-asignacion" class="mensaje" role="alert" hidden></p>
+
+          <form id="form-asignacion" class="formulario" novalidate>
+            <div class="campo">
+              <label class="campo__etiqueta" for="asignacion-territorio">Territorio</label>
+              <select id="asignacion-territorio" class="campo__entrada" required>
+                <option value="">Cargando territorios…</option>
+              </select>
+            </div>
+
+            <div class="campo">
+              <label class="campo__etiqueta" for="asignacion-hermano">Hermano</label>
+              <select id="asignacion-hermano" class="campo__entrada" required>
+                <option value="">Cargando hermanos…</option>
+              </select>
+            </div>
+
+            <div class="campo">
+              <label class="campo__etiqueta" for="asignacion-fecha">Fecha de asignación</label>
+              <input id="asignacion-fecha" class="campo__entrada" type="date" required>
+            </div>
+
+            <p id="texto-anio" class="aviso"></p>
+
+            <button id="btn-guardar-asignacion" class="boton boton--principal" type="submit">
+              Guardar
+            </button>
+          </form>
+
+          <section class="bloque-activas" aria-labelledby="titulo-activas">
+            <h3 id="titulo-activas" class="bloque-activas__titulo">Asignaciones activas</h3>
+            <p id="aviso-activas" class="mensaje mensaje--error" role="alert" hidden></p>
+            <p id="activas-vacio" class="aviso" hidden>No hay asignaciones activas.</p>
+
+            <div class="tabla-envoltura">
+              <table id="tabla-activas" class="tabla">
+                <thead>
+                  <tr>
+                    <th scope="col">Territorio</th>
+                    <th scope="col">Hermano</th>
+                    <th scope="col">Fecha de asignación</th>
+                    <th scope="col">Año de servicio</th>
+                    <th scope="col">Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="lista-activas"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <div id="pantalla-historial" class="pantalla">
+          <h2 class="pantalla__titulo">Historial</h2>
+
+          <form id="form-historial" class="filtros" novalidate>
+            <div class="campo">
+              <label class="campo__etiqueta" for="historial-territorio">Territorio</label>
+              <input
+                id="historial-territorio"
+                class="campo__entrada"
+                type="search"
+                placeholder="Número o nombre">
+            </div>
+
+            <div class="campo">
+              <label class="campo__etiqueta" for="historial-hermano">Hermano</label>
+              <input
+                id="historial-hermano"
+                class="campo__entrada"
+                type="search"
+                placeholder="Nombre del hermano">
+            </div>
+
+            <div class="campo">
+              <label class="campo__etiqueta" for="historial-anio">Año de servicio</label>
+              <input
+                id="historial-anio"
+                class="campo__entrada"
+                type="number"
+                inputmode="numeric"
+                min="2000"
+                max="2100"
+                placeholder="Ej.: 2026">
+            </div>
+
+            <div class="filtros__acciones">
+              <button id="btn-buscar-historial" class="boton boton--principal" type="submit">
+                Buscar
+              </button>
+              <button id="btn-limpiar-historial" class="boton boton--secundario" type="button">
+                Limpiar
+              </button>
+            </div>
+          </form>
+
+          <p id="aviso-historial" class="mensaje mensaje--error" role="alert" hidden></p>
+          <p id="texto-historial" class="aviso"></p>
+
+          <div class="tabla-envoltura">
+            <table id="tabla-historial" class="tabla">
+              <thead>
+                <tr>
+                  <th scope="col">Territorio</th>
+                  <th scope="col">Hermano</th>
+                  <th scope="col">Fecha de asignación</th>
+                  <th scope="col">Fecha de completado</th>
+                  <th scope="col">Año de servicio</th>
+                </tr>
+              </thead>
+              <tbody id="cuerpo-historial"></tbody>
+            </table>
+          </div>
+
+          <p id="historial-vacio" class="aviso" hidden>No hay asignaciones en el historial.</p>
+        </div>
+
+        <div id="pantalla-hermanos" class="pantalla">
+          <section id="bloque-form-hermano" class="bloque-territorios-form" aria-labelledby="titulo-form-hermano" hidden>
+            <h2 id="titulo-form-hermano" class="pantalla__titulo">Nuevo hermano</h2>
+
+            <p id="mensaje-hermano" class="mensaje" role="alert" hidden></p>
+
+            <form id="form-hermano" class="formulario" novalidate>
+              <input id="hermano-id" type="hidden">
+
+              <div class="campo">
+                <label class="campo__etiqueta" for="hermano-nombre">Nombre</label>
+                <input
+                  id="hermano-nombre"
+                  class="campo__entrada"
+                  type="text"
+                  placeholder="Nombre completo del hermano"
+                  required>
+              </div>
+
+              <div class="campo">
+                <label class="campo__etiqueta" for="hermano-activo">Activo</label>
+                <select id="hermano-activo" class="campo__entrada" required>
+                  <option value="SI">SI</option>
+                  <option value="NO">NO</option>
+                </select>
+                <p class="campo__ayuda">
+                  Solo los hermanos con Activo = SI aparecen en Nueva asignación.
+                </p>
+              </div>
+
+              <div class="formulario__acciones">
+                <button id="btn-guardar-hermano" class="boton boton--principal" type="submit">
+                  Guardar
+                </button>
+                <button id="btn-cancelar-hermano" class="boton boton--secundario" type="button">
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section class="bloque-territorios-lista" aria-labelledby="titulo-lista-hermanos">
+            <div class="bloque-lista__cabecera">
+              <h3 id="titulo-lista-hermanos" class="bloque-activas__titulo">Hermanos registrados</h3>
+              <button id="btn-agregar-hermano" class="boton boton--principal" type="button">
+                + Agregar hermano
+              </button>
+            </div>
+
+            <p id="aviso-hermanos" class="mensaje mensaje--error" role="alert" hidden></p>
+            <p id="estado-hermanos" class="mensaje" role="status" hidden></p>
+            <p id="texto-hermanos" class="aviso"></p>
+
+            <div class="tabla-envoltura">
+              <table id="tabla-hermanos" class="tabla">
+                <thead>
+                  <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Nombre</th>
+                    <th scope="col">Activo</th>
+                    <th scope="col">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="cuerpo-hermanos"></tbody>
+              </table>
+            </div>
+
+            <p id="hermanos-vacio" class="aviso" hidden>No hay hermanos registrados.</p>
+          </section>
+        </div>
+
+        <div id="pantalla-mapa" class="pantalla">
+          <h2 class="pantalla__titulo">Mapa general</h2>
+
+          <p id="aviso-mapa" class="mensaje mensaje--error" role="alert" hidden></p>
+          <p id="estado-mapa" class="mensaje" role="status" hidden></p>
+          <p id="texto-mapa-cargando" class="aviso" hidden>Cargando mapa general…</p>
+          <p id="texto-mapa-vacio" class="aviso" hidden>
+            No hay un mapa general configurado. Agrega el enlace de Google My Maps para verlo aquí.
+          </p>
+
+          <form id="form-mapa" class="formulario formulario--mapa" novalidate hidden>
+            <h3 id="titulo-form-mapa" class="bloque-activas__titulo">Agregar mapa general</h3>
+            <div class="campo">
+              <label class="campo__etiqueta" for="mapa-enlace">Enlace del mapa general</label>
+              <input
+                id="mapa-enlace"
+                class="campo__entrada"
+                type="url"
+                inputmode="url"
+                autocapitalize="none"
+                spellcheck="false"
+                placeholder="https://www.google.com/maps/d/edit?mid=…">
+              <p class="campo__ayuda">
+                En Google My Maps abre tu mapa, pulsa «Compartir» y copia el enlace.
+              </p>
+            </div>
+            <p id="mensaje-mapa" class="mensaje" role="alert" hidden></p>
+            <div class="formulario__acciones">
+              <button id="btn-guardar-mapa" class="boton boton--principal" type="submit">Guardar</button>
+              <button id="btn-cancelar-mapa" class="boton boton--secundario" type="button" hidden>
+                Cancelar
+              </button>
+            </div>
+          </form>
+
+          <div id="mapa-config" class="mapa-general" hidden>
+            <div id="mapa-marco" class="mapa-general__marco" hidden>
+              <iframe
+                id="mapa-general-iframe"
+                class="mapa-general__iframe"
+                title="Mapa general de la congregación"
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade"
+                allowfullscreen
+                hidden></iframe>
+            </div>
+            <p id="mapa-no-incrustable" class="mensaje mensaje--error" role="alert" hidden></p>
+            <div class="mapa-general__acciones">
+              <a
+                id="btn-abrir-mymaps"
+                class="boton boton--secundario"
+                target="_blank"
+                rel="noopener"
+                hidden>
+                Abrir en Google My Maps
+              </a>
+              <button id="btn-editar-mapa" class="boton boton--secundario" type="button" hidden>
+                Editar enlace
+              </button>
+              <button id="btn-quitar-mapa" class="boton boton--secundario" type="button" hidden>
+                Quitar mapa
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="pantalla-pdf" class="pantalla">
+          <h2 class="pantalla__titulo">REGISTRO DE ASIGNACIÓN DE TERRITORIO</h2>
+          <p class="aviso">
+            Elige el año de servicio y genera la vista previa. Revisa los datos antes de imprimir, descargar o guardar el documento en Google Drive.
+          </p>
+
+          <p id="aviso-pdf" class="mensaje" role="alert" hidden></p>
+
+          <div class="pdf-filtros">
+            <div class="campo">
+              <label class="campo__etiqueta" for="pdf-anio">Año de servicio</label>
+              <select id="pdf-anio" class="campo__entrada">
+                <option value="">Cargando años…</option>
+              </select>
+            </div>
+
+            <div class="campo">
+              <label class="campo__etiqueta" for="pdf-territorio">Territorios</label>
+              <select id="pdf-territorio" class="campo__entrada">
+                <option value="">Todos</option>
+              </select>
+            </div>
+
+            <div class="pdf-filtros__acciones">
+              <button id="btn-generar-pdf" class="boton boton--principal" type="button" disabled>
+                GENERAR VISTA PREVIA
+              </button>
+            </div>
+          </div>
+
+          <p id="pdf-estado" class="aviso" role="status" hidden></p>
+          <p id="pdf-resumen" class="aviso pdf-resumen" hidden></p>
+
+          <section id="pdf-marco-vista" class="pdf-marco" aria-label="Vista previa del PDF" hidden>
+            <div class="pdf-controles" role="toolbar" aria-label="Controles de la vista previa">
+              <div class="pdf-controles__grupo">
+                <button id="btn-pdf-anterior" class="boton boton--secundario boton--pequeno" type="button" aria-label="Página anterior">
+                  ◀ Anterior
+                </button>
+                <span id="pdf-indicador-pagina" class="pdf-controles__texto">Página 0 de 0</span>
+                <button id="btn-pdf-siguiente" class="boton boton--secundario boton--pequeno" type="button" aria-label="Página siguiente">
+                  Siguiente ▶
+                </button>
+              </div>
+              <div class="pdf-controles__grupo">
+                <button id="btn-pdf-menos" class="boton boton--secundario boton--pequeno" type="button" aria-label="Reducir el documento">
+                  −
+                </button>
+                <span id="pdf-zoom-valor" class="pdf-controles__texto">100%</span>
+                <button id="btn-pdf-mas" class="boton boton--secundario boton--pequeno" type="button" aria-label="Ampliar el documento">
+                  +
+                </button>
+                <button id="btn-pdf-ajustar" class="boton boton--secundario boton--pequeno" type="button">
+                  Ajustar
+                </button>
+              </div>
+            </div>
+            <div id="pdf-paginas" class="pdf-paginas"></div>
+          </section>
+
+          <section class="pdf-acciones" aria-label="Acciones del documento">
+            <button id="btn-imprimir-pdf" class="boton boton--secundario" type="button" disabled>IMPRIMIR</button>
+            <button id="btn-descargar-pdf" class="boton boton--secundario" type="button" disabled>DESCARGAR PDF</button>
+            <button id="btn-guardar-drive" class="boton boton--principal" type="button" disabled>GUARDAR EN DRIVE</button>
+            <button id="btn-actualizar-pdf" class="boton boton--secundario" type="button" disabled>ACTUALIZAR VISTA PREVIA</button>
+          </section>
+          <p class="campo__ayuda">
+            Los botones usan el mismo documento que ves en la vista previa. Si los registros de las hojas cambian, pulsa «ACTUALIZAR VISTA PREVIA».
+          </p>
+
+          <div id="pdf-resultado-drive" class="pdf-guardado" role="status" hidden>
+            <p class="mensaje mensaje--exito">Documento guardado correctamente</p>
+            <dl class="pdf-guardado__datos">
+              <div>
+                <dt>Nombre del archivo:</dt>
+                <dd id="pdf-guardado-nombre"></dd>
+              </div>
+              <div>
+                <dt>Año de servicio:</dt>
+                <dd id="pdf-guardado-anio"></dd>
+              </div>
+              <div>
+                <dt>Carpeta de destino:</dt>
+                <dd id="pdf-guardado-carpeta"></dd>
+              </div>
+            </dl>
+            <div class="pdf-guardado__acciones">
+              <a id="pdf-abrir-documento" class="boton boton--secundario" target="_blank" rel="noopener" hidden>
+                ABRIR DOCUMENTO
+              </a>
+              <a id="pdf-abrir-carpeta" class="boton boton--secundario" target="_blank" rel="noopener" hidden>
+                ABRIR CARPETA EN DRIVE
+              </a>
+            </div>
+          </div>
+
+          <details id="pdf-config" class="pdf-config">
+            <summary>Configuración de Google Drive</summary>
+            <div class="pdf-config__cuerpo">
+              <p id="pdf-config-estado" class="aviso">Cargando configuración…</p>
+              <div class="campo">
+                <label class="campo__etiqueta" for="pdf-carpeta-id">ID de la carpeta principal (S-13 documento)</label>
+                <input
+                  id="pdf-carpeta-id"
+                  class="campo__entrada"
+                  type="text"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  placeholder="Pega el ID o el enlace de la carpeta de Google Drive">
+                <p class="campo__ayuda">
+                  Crea la carpeta principal manualmente en Google Drive. Copia el ID que aparece en su enlace y pégalo aquí. Puedes cambiar este ID cuando quieras.
+                </p>
+              </div>
+              <p id="pdf-config-mensaje" class="mensaje" role="alert" hidden></p>
+              <div class="formulario__acciones">
+                <button id="btn-guardar-config-pdf" class="boton boton--secundario" type="button">
+                  Guardar carpeta
+                </button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+      <div id="modal-eliminar-hermano" class="modal" hidden>
+        <div class="modal__tarjeta" role="dialog" aria-modal="true" aria-labelledby="modal-hermano-titulo">
+          <h3 id="modal-hermano-titulo" class="modal__titulo">Eliminar hermano</h3>
+          <p id="modal-hermano-mensaje" class="modal__mensaje">¿Estás seguro de eliminar este hermano?</p>
+          <p class="modal__nota">
+            Si tiene asignaciones registradas no se podrá eliminar; en ese caso conviene desactivarlo.
+          </p>
+          <div class="modal__acciones">
+            <button id="btn-cancelar-eliminar-hermano" type="button" class="boton boton--secundario">Cancelar</button>
+            <button id="btn-confirmar-eliminar-hermano" type="button" class="boton boton--peligro">Confirmar eliminación</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="modal-confirmar-eliminar" class="modal" hidden>
+        <div class="modal__tarjeta" role="dialog" aria-modal="true" aria-labelledby="modal-eliminar-titulo">
+          <h3 id="modal-eliminar-titulo" class="modal__titulo">Eliminar territorio</h3>
+          <p id="modal-eliminar-mensaje" class="modal__mensaje"></p>
+          <div class="modal__acciones">
+            <button id="btn-cancelar-eliminar" type="button" class="boton boton--secundario">Cancelar</button>
+            <button id="btn-confirmar-eliminar" type="button" class="boton boton--peligro">Confirmar eliminación</button>
+          </div>
+        </div>
+      </div>
+      </main>
+    </div>
+  </div>
+</section>

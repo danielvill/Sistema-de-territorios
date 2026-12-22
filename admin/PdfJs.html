@@ -1,0 +1,1966 @@
+  <script>
+    /* ============================================================
+       Módulo PDF — Registro de Asignación de Territorio (S-13)
+       - Genera el PDF en el navegador con jsPDF.
+       - Muestra el PDF real con PDF.js (páginas en canvas, zoom).
+       - Imprime el documento sin menús de la aplicación.
+       - Descarga el mismo PDF que se está viendo.
+       - Guarda una copia en Google Drive (opcional, con confirmación).
+       ============================================================ */
+
+(function () {
+  'use strict';
+
+  var CDN_JSPDF = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js';
+  var CDN_PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.min.js';
+  var CDN_PDFJS_WORKER =
+    'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.worker.min.js';
+
+  var COLOR_TEXTO = [35, 31, 32];
+  var COLOR_ROJO = [140, 19, 58];
+  var COLOR_GRIS_ENCABEZADO = [220, 221, 223];
+  var COLOR_TEXTO_ENCABEZADO = [105, 106, 109];
+  var COLOR_PIE = [73, 70, 71];
+
+  var PDF_DISENO = {
+    MARGEN: 12.1,
+    ANCHO_TABLA: 185.8,
+    COL_NUM: 12.0,
+    COL_ULTIMA: 23.0,
+    ANCHO_BLOQUE: 37.7,
+    Y_TABLA: 38.7,
+    ALTO_ENCABEZADO: 13.1,
+    ALTO_FILA: 11.07,
+    FILAS_POR_PAGINA: 20,
+    GRUESO_MAYOR: 0.8,
+    GRUESO_FILA: 0.45,
+    GRUESO_FINA: 0.28
+  };
+
+  var NIVELES_ZOOM = [0.75, 1, 1.25, 1.5, 1.75, 2];
+
+  var dom = {};
+  var estado = {
+    listo: false,
+    opciones: null,
+    config: {
+      configurada: false,
+      valida: false,
+      carpetaId: '',
+      carpetaNombre: '',
+      mensaje: ''
+    },
+    anioSeleccionado: '',
+    territorioSeleccionado: '',
+    cargandoOpciones: false,
+    generando: false,
+    guardando: false,
+    guardandoConfig: false,
+    vista: null,
+    zoom: 1,
+    anchoBase: 0,
+    paginaActual: 1,
+    op: { opciones: 0, generar: 0, guardar: 0, config: 0 }
+  };
+
+  var promesaCargaLibs = null;
+  var promesaWorkerPdf = null;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', iniciarModulo);
+  } else {
+    iniciarModulo();
+  }
+
+  /* ============================================================
+     Inicio y referencia de elementos
+     ============================================================ */
+
+  function iniciarModulo() {
+    if (dom.listo) {
+      return;
+    }
+
+    dom.pantalla = document.getElementById('pantalla-pdf');
+    if (!dom.pantalla) {
+      return;
+    }
+
+    dom.aviso = document.getElementById('aviso-pdf');
+    dom.anio = document.getElementById('pdf-anio');
+    dom.territorio = document.getElementById('pdf-territorio');
+    dom.btnGenerar = document.getElementById('btn-generar-pdf');
+    dom.estado = document.getElementById('pdf-estado');
+    dom.resumen = document.getElementById('pdf-resumen');
+    dom.marcoVista = document.getElementById('pdf-marco-vista');
+    dom.paginas = document.getElementById('pdf-paginas');
+    dom.indicadorPagina = document.getElementById('pdf-indicador-pagina');
+    dom.btnAnterior = document.getElementById('btn-pdf-anterior');
+    dom.btnSiguiente = document.getElementById('btn-pdf-siguiente');
+    dom.btnMenos = document.getElementById('btn-pdf-menos');
+    dom.btnMas = document.getElementById('btn-pdf-mas');
+    dom.btnAjustar = document.getElementById('btn-pdf-ajustar');
+    dom.zoomValor = document.getElementById('pdf-zoom-valor');
+    dom.btnImprimir = document.getElementById('btn-imprimir-pdf');
+    dom.btnDescargar = document.getElementById('btn-descargar-pdf');
+    dom.btnGuardar = document.getElementById('btn-guardar-drive');
+    dom.btnActualizar = document.getElementById('btn-actualizar-pdf');
+    dom.resultado = document.getElementById('pdf-resultado-drive');
+    dom.resultadoNombre = document.getElementById('pdf-guardado-nombre');
+    dom.resultadoAnio = document.getElementById('pdf-guardado-anio');
+    dom.resultadoCarpeta = document.getElementById('pdf-guardado-carpeta');
+    dom.abrirDocumento = document.getElementById('pdf-abrir-documento');
+    dom.abrirCarpeta = document.getElementById('pdf-abrir-carpeta');
+    dom.config = document.getElementById('pdf-config');
+    dom.configEstado = document.getElementById('pdf-config-estado');
+    dom.carpetaId = document.getElementById('pdf-carpeta-id');
+    dom.configMensaje = document.getElementById('pdf-config-mensaje');
+    dom.btnGuardarConfig = document.getElementById('btn-guardar-config-pdf');
+
+    if (!dom.anio || !dom.btnGenerar || !dom.paginas) {
+      return;
+    }
+
+    dom.listo = true;
+
+    dom.anio.addEventListener('change', alCambiarAnio);
+    dom.territorio.addEventListener('change', alCambiarTerritorio);
+    dom.btnGenerar.addEventListener('click', function () {
+      generarVistaPrevia(false);
+    });
+    dom.btnActualizar.addEventListener('click', function () {
+      generarVistaPrevia(true);
+    });
+    dom.btnDescargar.addEventListener('click', descargarPdf);
+    dom.btnImprimir.addEventListener('click', imprimirPdf);
+    dom.btnGuardar.addEventListener('click', guardarEnDrive);
+    dom.btnGuardarConfig.addEventListener('click', guardarConfiguracion);
+    dom.btnAnterior.addEventListener('click', function () {
+      irAPagina(estado.paginaActual - 1);
+    });
+    dom.btnSiguiente.addEventListener('click', function () {
+      irAPagina(estado.paginaActual + 1);
+    });
+    dom.btnMenos.addEventListener('click', function () {
+      cambiarZoom(-1);
+    });
+    dom.btnMas.addEventListener('click', function () {
+      cambiarZoom(1);
+    });
+    dom.btnAjustar.addEventListener('click', function () {
+      estado.zoom = 1;
+      aplicarZoom();
+    });
+
+    window.addEventListener('resize', alCambiarTamano);
+
+    actualizarBotones();
+  }
+
+  /* ============================================================
+     API pública (la usa el menú del panel)
+     ============================================================ */
+
+  function activar() {
+    if (!dom.listo) {
+      iniciarModulo();
+    }
+    if (!dom.listo) {
+      return;
+    }
+    if (!obtenerToken()) {
+      mostrarAviso('Tu sesión terminó. Vuelve a entrar.', 'error');
+      return;
+    }
+    cargarOpciones();
+  }
+
+  function limpiar() {
+    estado.op.opciones++;
+    estado.op.generar++;
+    estado.op.guardar++;
+    estado.op.config++;
+
+    estado.generando = false;
+    estado.cargandoOpciones = false;
+    estado.guardando = false;
+    estado.guardandoConfig = false;
+    estado.vista = null;
+    estado.opciones = null;
+    estado.anioSeleccionado = '';
+    estado.territorioSeleccionado = '';
+    estado.config = {
+      configurada: false,
+      valida: false,
+      carpetaId: '',
+      carpetaNombre: '',
+      mensaje: ''
+    };
+    estado.zoom = 1;
+    estado.anchoBase = 0;
+    estado.paginaActual = 1;
+
+    if (!dom.listo) {
+      return;
+    }
+
+    limpiarVistaPrevia();
+    if (dom.anio) {
+      dom.anio.innerHTML = '<option value="">Elige un año</option>';
+      dom.anio.value = '';
+    }
+    if (dom.territorio) {
+      dom.territorio.innerHTML = '<option value="">Todos</option>';
+      dom.territorio.value = '';
+    }
+    ocultarAviso();
+    mostrarEstado('');
+    mostrarResumen('');
+    ocultarResultadoDrive();
+    if (dom.config) {
+      dom.config.open = false;
+    }
+    if (dom.carpetaId) {
+      dom.carpetaId.value = '';
+    }
+    if (dom.configEstado) {
+      dom.configEstado.className = 'aviso';
+      dom.configEstado.textContent =
+        'Sin configurar. Crea la carpeta principal en Google Drive, copia su ID y pégalo aquí.';
+    }
+    ocultarMensajeConfig();
+    actualizarBotones();
+  }
+
+  window.ModuloPdf = {
+    activar: activar,
+    limpiar: limpiar,
+    pruebas: {
+      construirPaginas: construirPaginas,
+      formatearFechaPdf: formatearFechaPdf,
+      nombreArchivoPdf: nombreArchivoPdf,
+      dibujarPagina: dibujarPagina,
+      construirDocumentoPdf: construirDocumentoPdf,
+      bytesABase64: bytesABase64,
+      PDF_DISENO: PDF_DISENO
+    }
+  };
+
+  function obtenerToken() {
+    try {
+      if (
+        window.SistemaTerritorios &&
+        typeof window.SistemaTerritorios.obtenerToken === 'function'
+      ) {
+        return window.SistemaTerritorios.obtenerToken() || '';
+      }
+    } catch (error) {
+      return '';
+    }
+    return '';
+  }
+
+  /* ============================================================
+     Llamadas al servidor
+     ============================================================ */
+
+  function apiObtenerOpciones(token) {
+    return new Promise(function (resolve, reject) {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) {
+        reject(new Error('Sin conexión con el servidor.'));
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(function (respuesta) {
+          resolve(respuesta);
+        })
+        .withFailureHandler(function (error) {
+          reject(error || new Error('No hubo respuesta del servidor.'));
+        })
+        .obtenerOpcionesPdf({ token: token });
+    });
+  }
+
+  function apiGenerarDatos(token, anio, territorioId) {
+    return new Promise(function (resolve, reject) {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) {
+        reject(new Error('Sin conexión con el servidor.'));
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(function (respuesta) {
+          resolve(respuesta);
+        })
+        .withFailureHandler(function (error) {
+          reject(error || new Error('No hubo respuesta del servidor.'));
+        })
+        .generarDatosPdf({ token: token, anio: anio, territorioId: territorioId });
+    });
+  }
+
+  function apiGuardarConfiguracion(token, carpetaId) {
+    return new Promise(function (resolve, reject) {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) {
+        reject(new Error('Sin conexión con el servidor.'));
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(function (respuesta) {
+          resolve(respuesta);
+        })
+        .withFailureHandler(function (error) {
+          reject(error || new Error('No hubo respuesta del servidor.'));
+        })
+        .guardarConfiguracionPdf({ token: token, carpetaId: carpetaId });
+    });
+  }
+
+  function apiGuardarPdfEnDrive(token, anio, pdfBase64) {
+    return new Promise(function (resolve, reject) {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) {
+        reject(new Error('Sin conexión con el servidor.'));
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(function (respuesta) {
+          resolve(respuesta);
+        })
+        .withFailureHandler(function (error) {
+          reject(error || new Error('No hubo respuesta del servidor.'));
+        })
+        .guardarPdfEnDrive({ token: token, anio: anio, pdfBase64: pdfBase64 });
+    });
+  }
+
+  /* ============================================================
+     Opciones y configuración
+     ============================================================ */
+
+  function cargarOpciones() {
+    if (estado.cargandoOpciones) {
+      return;
+    }
+    var token = obtenerToken();
+    if (!token) {
+      return;
+    }
+
+    estado.cargandoOpciones = true;
+    var operacion = ++estado.op.opciones;
+
+    apiObtenerOpciones(token).then(
+      function (respuesta) {
+        if (operacion !== estado.op.opciones) {
+          return;
+        }
+        estado.cargandoOpciones = false;
+        if (!respuesta || !respuesta.ok) {
+          mostrarAviso(
+            (respuesta && respuesta.mensaje) || 'No pude cargar las opciones del PDF.',
+            'error'
+          );
+          actualizarBotones();
+          return;
+        }
+        estado.opciones = respuesta;
+        aplicarOpciones(respuesta);
+      },
+      function (error) {
+        if (operacion !== estado.op.opciones) {
+          return;
+        }
+        estado.cargandoOpciones = false;
+        mostrarAviso(
+          (error && error.message) ||
+            'No pude cargar las opciones del PDF. Revisa tu conexión e inténtalo otra vez.',
+          'error'
+        );
+        actualizarBotones();
+      }
+    );
+  }
+
+  function aplicarOpciones(opciones) {
+    var anios = opciones.anios || [];
+    var territorios = opciones.territorios || [];
+
+    var anioPrevio = estado.anioSeleccionado || (dom.anio ? dom.anio.value : '');
+    var anioNuevo = '';
+    if (anioPrevio && anios.indexOf(anioPrevio) !== -1) {
+      anioNuevo = anioPrevio;
+    } else if (opciones.anioActual && anios.indexOf(String(opciones.anioActual)) !== -1) {
+      anioNuevo = String(opciones.anioActual);
+    } else if (anios.length) {
+      anioNuevo = String(anios[0]);
+    }
+
+    dom.anio.innerHTML = '';
+    anios.forEach(function (anio) {
+      var opcion = document.createElement('option');
+      opcion.value = String(anio);
+      opcion.textContent = String(anio);
+      dom.anio.appendChild(opcion);
+    });
+    estado.anioSeleccionado = anioNuevo;
+    dom.anio.value = anioNuevo;
+
+    var territorioPrevio = estado.territorioSeleccionado || (dom.territorio ? dom.territorio.value : '');
+    var existeTerritorio = territorios.some(function (territorio) {
+      return String(territorio.id) === String(territorioPrevio);
+    });
+    if (!existeTerritorio) {
+      territorioPrevio = '';
+    }
+
+    dom.territorio.innerHTML = '';
+    var opcionTodos = document.createElement('option');
+    opcionTodos.value = '';
+    opcionTodos.textContent = 'Todos';
+    dom.territorio.appendChild(opcionTodos);
+
+    territorios.forEach(function (territorio) {
+      var opcion = document.createElement('option');
+      opcion.value = String(territorio.id);
+      var numero = territorio.numero || territorio.id;
+      var texto = 'N.º ' + numero;
+      if (territorio.nombre) {
+        texto += ' — ' + territorio.nombre;
+      }
+      opcion.textContent = texto;
+      dom.territorio.appendChild(opcion);
+    });
+    estado.territorioSeleccionado = territorioPrevio;
+    dom.territorio.value = territorioPrevio;
+
+    estado.config = {
+      configurada: !!opciones.carpetaConfigurada,
+      valida: !!opciones.carpetaValida,
+      carpetaId: opciones.carpetaId || '',
+      carpetaNombre: opciones.carpetaNombre || '',
+      mensaje: opciones.carpetaMensaje || ''
+    };
+    renderConfig(true);
+
+    if (
+      estado.vista &&
+      (estado.vista.anio !== estado.anioSeleccionado ||
+        estado.vista.territorioId !== estado.territorioSeleccionado)
+    ) {
+      invalidarVistaPrevia(
+        'Los filtros disponibles cambiaron. Pulsa GENERAR VISTA PREVIA para crear el documento.'
+      );
+    }
+
+    actualizarBotones();
+  }
+
+  function renderConfig(abrirSiFalta) {
+    if (!dom.configEstado) {
+      return;
+    }
+    dom.carpetaId.value = estado.config.carpetaId || '';
+    dom.configEstado.classList.remove(
+      'mensaje',
+      'mensaje--error',
+      'mensaje--exito',
+      'mensaje--info'
+    );
+
+    if (estado.config.configurada && estado.config.valida) {
+      dom.configEstado.className = 'aviso';
+      dom.configEstado.textContent =
+        'Carpeta principal configurada: ' +
+        (estado.config.carpetaNombre || estado.config.carpetaId) +
+        '. Puedes cambiar el ID cuando quieras.';
+    } else if (estado.config.configurada && !estado.config.valida) {
+      dom.configEstado.className = 'mensaje mensaje--error';
+      dom.configEstado.textContent =
+        'La carpeta guardada no es válida: ' +
+        (estado.config.mensaje || 'revisa el ID y los permisos de escritura.');
+      if (abrirSiFalta) {
+        dom.config.open = true;
+      }
+    } else {
+      dom.configEstado.className = 'aviso';
+      dom.configEstado.textContent =
+        'Sin configurar. Crea la carpeta principal en Google Drive, copia su ID y pégalo aquí.';
+      if (abrirSiFalta) {
+        dom.config.open = true;
+      }
+    }
+  }
+
+  function guardarConfiguracion() {
+    if (estado.guardandoConfig) {
+      return;
+    }
+    var token = obtenerToken();
+    if (!token) {
+      mostrarAviso('Tu sesión terminó. Vuelve a entrar.', 'error');
+      return;
+    }
+    var carpetaId = dom.carpetaId.value.trim();
+    if (!carpetaId) {
+      mostrarMensajeConfig('Escribe el ID de la carpeta principal.', 'error');
+      dom.carpetaId.focus();
+      return;
+    }
+
+    estado.guardandoConfig = true;
+    var operacion = ++estado.op.config;
+    ocultarMensajeConfig();
+    mostrarMensajeConfig('Validando la carpeta en Google Drive…', 'info');
+    actualizarBotones();
+
+    apiGuardarConfiguracion(token, carpetaId).then(
+      function (respuesta) {
+        if (operacion !== estado.op.config) {
+          return;
+        }
+        estado.guardandoConfig = false;
+        if (!respuesta || !respuesta.ok) {
+          mostrarMensajeConfig(
+            (respuesta && respuesta.mensaje) || 'No pude guardar la carpeta.',
+            'error'
+          );
+          actualizarBotones();
+          return;
+        }
+        estado.config = {
+          configurada: true,
+          valida: true,
+          carpetaId: respuesta.carpetaId || carpetaId,
+          carpetaNombre: respuesta.carpetaNombre || '',
+          mensaje: ''
+        };
+        renderConfig(false);
+        mostrarMensajeConfig(
+          'Carpeta principal guardada: ' +
+            (respuesta.carpetaNombre || respuesta.carpetaId || carpetaId) +
+            '.',
+          'exito'
+        );
+        actualizarBotones();
+      },
+      function (error) {
+        if (operacion !== estado.op.config) {
+          return;
+        }
+        estado.guardandoConfig = false;
+        mostrarMensajeConfig(
+          (error && error.message) || 'No pude guardar la carpeta. Revisa tu conexión.',
+          'error'
+        );
+        actualizarBotones();
+      }
+    );
+  }
+
+  /* ============================================================
+     Filtros y generación
+     ============================================================ */
+
+  function alCambiarAnio() {
+    var anio = dom.anio.value;
+    if (anio === estado.anioSeleccionado) {
+      return;
+    }
+    estado.anioSeleccionado = anio;
+    if (estado.vista) {
+      invalidarVistaPrevia(
+        'Cambiaste el año de servicio. Pulsa GENERAR VISTA PREVIA para crear el documento del nuevo periodo.'
+      );
+    }
+    actualizarBotones();
+  }
+
+  function alCambiarTerritorio() {
+    var territorioId = dom.territorio.value;
+    if (territorioId === estado.territorioSeleccionado) {
+      return;
+    }
+    estado.territorioSeleccionado = territorioId;
+    if (estado.vista) {
+      invalidarVistaPrevia(
+        'Cambiaste el territorio. Pulsa GENERAR VISTA PREVIA para crear el documento de la nueva selección.'
+      );
+    }
+    actualizarBotones();
+  }
+
+  function generarVistaPrevia(esActualizacion) {
+    if (estado.generando || estado.guardando) {
+      return;
+    }
+    var token = obtenerToken();
+    if (!token) {
+      mostrarAviso('Tu sesión terminó. Vuelve a entrar.', 'error');
+      return;
+    }
+    var anio = dom.anio ? dom.anio.value : '';
+    if (!/^\d{4}$/.test(anio)) {
+      mostrarAviso('Elige un año de servicio.', 'error');
+      return;
+    }
+    var territorioId = dom.territorio ? dom.territorio.value : '';
+
+    estado.anioSeleccionado = anio;
+    estado.territorioSeleccionado = territorioId;
+    estado.generando = true;
+    var operacion = ++estado.op.generar;
+
+    ocultarAviso();
+    ocultarResultadoDrive();
+    limpiarVistaPrevia();
+    mostrarResumen('');
+    mostrarEstado(
+      (esActualizacion ? 'Actualizando' : 'Generando') +
+        ' la vista previa del año de servicio ' +
+        anio +
+        '…'
+    );
+    actualizarBotones();
+
+    apiGenerarDatos(token, anio, territorioId)
+      .then(
+        function (respuesta) {
+          if (operacion !== estado.op.generar) {
+            return null;
+          }
+          if (!respuesta || !respuesta.ok) {
+            mostrarAviso(
+              (respuesta && respuesta.mensaje) || 'No pude leer los datos para el PDF.',
+              'error'
+            );
+            return null;
+          }
+          if (respuesta.sinDatos) {
+            mostrarAviso(
+              respuesta.mensaje || 'No hay datos para el periodo seleccionado.',
+              'info'
+            );
+            return null;
+          }
+
+          mostrarEstado('Construyendo el documento…');
+          return cargarLibreriasPdf().then(
+            function () {
+              if (operacion !== estado.op.generar) {
+                return null;
+              }
+              var armado;
+              try {
+                armado = construirDocumentoPdf(respuesta);
+              } catch (error) {
+                mostrarAviso(
+                  'No pude construir el documento PDF. ' +
+                    String((error && error.message) || error),
+                  'error'
+                );
+                return null;
+              }
+
+              estado.vista = {
+                anio: anio,
+                territorioId: territorioId,
+                totalPaginas: armado.totalPaginas,
+                bytes: armado.bytes,
+                blob: armado.blob,
+                base64: armado.base64,
+                nombreArchivo: armado.nombreArchivo,
+                paginas: armado.paginas,
+                paginasCanvas: [],
+                paginasEnvolturas: [],
+                listoParaImprimir: false
+              };
+              estado.zoom = 1;
+              estado.anchoBase = 0;
+
+              mostrarEstado('Mostrando la vista previa…');
+              return renderizarPdf(armado.bytes, operacion).then(
+                function () {
+                  if (operacion !== estado.op.generar) {
+                    return null;
+                  }
+                  aplicarZoom();
+                  return prepararImpresion(estado.vista.paginasCanvas).then(function () {
+                    if (operacion !== estado.op.generar) {
+                      return null;
+                    }
+                    estado.vista.listoParaImprimir = true;
+                    estado.paginaActual = 1;
+                    actualizarNavegacion();
+                    mostrarResumen(
+                      'Vista previa lista: ' +
+                        estado.vista.totalPaginas +
+                        ' página' +
+                        (estado.vista.totalPaginas === 1 ? '' : 's') +
+                        ', ' +
+                        respuesta.totalTerritorios +
+                        ' territorio' +
+                        (respuesta.totalTerritorios === 1 ? '' : 's') +
+                        ' y ' +
+                        respuesta.totalAsignaciones +
+                        (respuesta.totalAsignaciones === 1 ? ' asignación' : ' asignaciones') +
+                        '. Año de servicio: ' +
+                        anio +
+                        '.'
+                    );
+                    return true;
+                  });
+                },
+                function (error) {
+                  if (operacion !== estado.op.generar) {
+                    return null;
+                  }
+                  limpiarPaginas();
+                  estado.vista.paginasCanvas = [];
+                  estado.vista.paginasEnvolturas = [];
+                  mostrarAviso(
+                    'El documento se creó, pero no se pudo mostrar la vista previa en este dispositivo. ' +
+                      'Puedes usar DESCARGAR PDF para abrirlo. ' +
+                      String((error && error.message) || ''),
+                    'error'
+                  );
+                  mostrarResumen(
+                    'Documento generado: ' +
+                      estado.vista.totalPaginas +
+                      ' página' +
+                      (estado.vista.totalPaginas === 1 ? '' : 's') +
+                      '. Año de servicio: ' +
+                      anio +
+                      '.'
+                  );
+                  return true;
+                }
+              );
+            },
+            function () {
+              if (operacion !== estado.op.generar) {
+                return null;
+              }
+              estado.vista = null;
+              mostrarAviso(
+                'No pude cargar las librerías para crear el PDF. Revisa tu conexión a internet e inténtalo otra vez.',
+                'error'
+              );
+              return null;
+            }
+          );
+        },
+        function (error) {
+          if (operacion !== estado.op.generar) {
+            return null;
+          }
+          mostrarAviso(
+            (error && error.message) ||
+              'No pude leer los datos para el PDF. Revisa tu conexión e inténtalo otra vez.',
+            'error'
+          );
+          return null;
+        }
+      )
+      .then(
+        function () {
+          if (operacion !== estado.op.generar) {
+            return;
+          }
+          estado.generando = false;
+          mostrarEstado('');
+          if (!(estado.vista && estado.vista.paginasCanvas.length)) {
+            if (dom.marcoVista) {
+              dom.marcoVista.hidden = true;
+            }
+          }
+          actualizarBotones();
+        },
+        function () {
+          if (operacion !== estado.op.generar) {
+            return;
+          }
+          estado.generando = false;
+          mostrarEstado('');
+          actualizarBotones();
+        }
+      );
+  }
+
+  function invalidarVistaPrevia(mensaje) {
+    limpiarVistaPrevia();
+    ocultarResultadoDrive();
+    mostrarResumen('');
+    if (mensaje) {
+      mostrarAviso(mensaje, 'info');
+    }
+    actualizarBotones();
+  }
+
+  function limpiarVistaPrevia() {
+    estado.vista = null;
+    estado.zoom = 1;
+    estado.paginaActual = 1;
+    if (!dom.listo) {
+      return;
+    }
+    limpiarPaginas();
+    limpiarImpresion();
+    if (dom.marcoVista) {
+      dom.marcoVista.hidden = true;
+    }
+    if (dom.resumen) {
+      dom.resumen.hidden = true;
+      dom.resumen.textContent = '';
+    }
+    if (dom.zoomValor) {
+      dom.zoomValor.textContent = '100%';
+    }
+    if (dom.indicadorPagina) {
+      dom.indicadorPagina.textContent = 'Página 0 de 0';
+    }
+  }
+
+  function limpiarPaginas() {
+    if (dom.paginas) {
+      dom.paginas.innerHTML = '';
+    }
+  }
+
+  function limpiarImpresion() {
+    var contenedor = document.getElementById('pdf-impresion');
+    if (contenedor) {
+      contenedor.innerHTML = '';
+    }
+  }
+
+  /* ============================================================
+     Construcción del PDF (jsPDF)
+     ============================================================ */
+
+  function formatearFechaPdf(iso) {
+    var texto = String(iso == null ? '' : iso).trim();
+    var partes = texto.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!partes) {
+      return '';
+    }
+    var mes = Number(partes[2]);
+    if (mes < 1 || mes > 12) {
+      return '';
+    }
+    return partes[3] + '/' + partes[2] + '/' + partes[1];
+  }
+
+  function nombreArchivoPdf(anio) {
+    return 'Registro_Territorios_' + String(anio == null ? '' : anio) + '.pdf';
+  }
+
+  function crearBloqueVacio() {
+    return null;
+  }
+
+  /**
+   * Convierte los datos del servidor en páginas de 20 filas.
+   * - Cada territorio tiene hasta 4 bloques por fila.
+   * - Si tiene más de 4 asignaciones, las restantes van en filas de
+   *   continuación al final del documento (4 por fila).
+   * - Cada página se completa con filas vacías hasta llegar a 20.
+   */
+  function construirPaginas(datos) {
+    var territorios = (datos && datos.territorios) || [];
+    var principales = [];
+    var continuaciones = [];
+
+    territorios.forEach(function (territorio) {
+      var asignaciones = territorio.asignaciones || [];
+      var grupos = [];
+      for (var i = 0; i < asignaciones.length; i += 4) {
+        grupos.push(asignaciones.slice(i, i + 4));
+      }
+      if (!grupos.length) {
+        grupos.push([]);
+      }
+
+      grupos.forEach(function (grupo, indice) {
+        var fila = {
+          numero: territorio.numero == null ? '' : String(territorio.numero),
+          ultimaFecha: territorio.ultimaCompletado || '',
+          continuacion: indice > 0,
+          bloques: []
+        };
+        for (var b = 0; b < 4; b++) {
+          var asignacion = grupo[b];
+          if (asignacion) {
+            fila.bloques.push({
+              hermano: asignacion.hermano == null ? '' : String(asignacion.hermano),
+              fechaAsignacion: asignacion.fechaAsignacion || '',
+              fechaCompletado: asignacion.fechaCompletado || ''
+            });
+          } else {
+            fila.bloques.push(crearBloqueVacio());
+          }
+        }
+        if (indice === 0) {
+          principales.push(fila);
+        } else {
+          continuaciones.push(fila);
+        }
+      });
+    });
+
+    var todas = principales.concat(continuaciones);
+    var paginas = [];
+    var filasPorPagina = PDF_DISENO.FILAS_POR_PAGINA;
+
+    for (var p = 0; p < todas.length; p += filasPorPagina) {
+      var grupo = todas.slice(p, p + filasPorPagina);
+      while (grupo.length < filasPorPagina) {
+        grupo.push(null);
+      }
+      paginas.push({ filas: grupo });
+    }
+
+    return paginas;
+  }
+
+  function construirDocumentoPdf(datos) {
+    var jsPDF = window.jspdf.jsPDF;
+    var paginas = construirPaginas(datos);
+    if (!paginas.length) {
+      throw new Error('No hay territorios para mostrar.');
+    }
+
+    var anio = String(datos.anio || '');
+    var doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4',
+      compress: true
+    });
+
+    doc.setProperties({
+      title: 'Registro de Asignación de Territorio ' + anio,
+      subject: 'Año de servicio: ' + anio,
+      author: 'Sistema de Territorios',
+      creator: 'Sistema de Territorios'
+    });
+
+    for (var i = 0; i < paginas.length; i++) {
+      if (i > 0) {
+        doc.addPage('a4', 'portrait');
+      }
+      dibujarPagina(doc, paginas[i], i + 1, paginas.length, { anio: anio });
+    }
+
+    var arrayBuffer = doc.output('arraybuffer');
+    var bytes = new Uint8Array(arrayBuffer);
+
+    return {
+      doc: doc,
+      paginas: paginas,
+      totalPaginas: paginas.length,
+      bytes: bytes,
+      blob: new Blob([bytes], { type: 'application/pdf' }),
+      base64: bytesABase64(bytes),
+      nombreArchivo: nombreArchivoPdf(anio)
+    };
+  }
+
+  function bytesABase64(bytes) {
+    var binario = '';
+    var tamano = 0x8000;
+    for (var i = 0; i < bytes.length; i += tamano) {
+      binario += String.fromCharCode.apply(null, bytes.subarray(i, i + tamano));
+    }
+    return btoa(binario);
+  }
+
+  function aplicarColor(doc, color) {
+    doc.setTextColor(color[0], color[1], color[2]);
+  }
+
+  /**
+   * Escribe un texto centrado vertical y horizontalmente.
+   */
+  function textoCentrado(doc, texto, x, y) {
+    if (!texto) {
+      return;
+    }
+    doc.text(String(texto), x, y, { align: 'center', baseline: 'middle' });
+  }
+
+  function anchoTextoEnPt(doc, estilo, tamano, texto) {
+    doc.setFont('helvetica', estilo);
+    doc.setFontSize(tamano);
+    return doc.getTextWidth(texto);
+  }
+
+  /**
+   * Nombre del hermano: centrado, negrita, se reduce si es largo.
+   * Si no cabe en una línea, se parte en dos o se recorta con puntos suspensivos.
+   */
+  function dibujarNombreEnCelda(doc, texto, cx, cy, anchoMax) {
+    var limpio = String(texto == null ? '' : texto).trim();
+    if (!limpio) {
+      return;
+    }
+
+    doc.setFont('helvetica', 'bold');
+    var tamanoMax = 10.5;
+    var tamanoMin = 6.6;
+
+    doc.setFontSize(tamanoMax);
+    var anchoMaximo = doc.getTextWidth(limpio);
+    if (anchoMaximo <= anchoMax) {
+      doc.text(limpio, cx, cy, { align: 'center', baseline: 'middle' });
+      return;
+    }
+
+    var tamano = Math.max(tamanoMin, (tamanoMax * anchoMax) / anchoMaximo);
+    doc.setFontSize(tamano);
+    if (doc.getTextWidth(limpio) <= anchoMax) {
+      doc.text(limpio, cx, cy, { align: 'center', baseline: 'middle' });
+      return;
+    }
+
+    // Intentar dos líneas.
+    var palabras = limpio.split(/\s+/);
+    var mejor = null;
+    for (var i = 1; i < palabras.length; i++) {
+      var linea1 = palabras.slice(0, i).join(' ');
+      var linea2 = palabras.slice(i).join(' ');
+      doc.setFontSize(10);
+      var anchoPar = Math.max(doc.getTextWidth(linea1), doc.getTextWidth(linea2));
+      var tamanoPar = Math.min(8.4, (10 * anchoMax) / anchoPar);
+      if (!mejor || tamanoPar > mejor.tamano) {
+        mejor = { lineas: [linea1, linea2], tamano: tamanoPar };
+      }
+    }
+
+    if (mejor && mejor.tamano >= 5.6) {
+      doc.setFontSize(mejor.tamano);
+      doc.text(mejor.lineas[0], cx, cy - 1.35, { align: 'center', baseline: 'middle' });
+      doc.text(mejor.lineas[1], cx, cy + 1.35, { align: 'center', baseline: 'middle' });
+      return;
+    }
+
+    // Recortar con puntos suspensivos.
+    doc.setFontSize(5.6);
+    var recorte = limpio;
+    while (recorte.length > 1 && doc.getTextWidth(recorte + '…') > anchoMax) {
+      recorte = recorte.slice(0, -1);
+    }
+    doc.text(recorte.replace(/\s+$/, '') + '…', cx, cy, {
+      align: 'center',
+      baseline: 'middle'
+    });
+  }
+
+  /**
+   * Fecha en una celda: centrada, se reduce si es larga.
+   * Si aun así no cabe, se parte en dos líneas (día/mes/ y año).
+   */
+  function dibujarFechaEnCelda(doc, texto, cx, cy, anchoMax) {
+    var limpio = String(texto == null ? '' : texto).trim();
+    if (!limpio) {
+      return;
+    }
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    var ancho10 = doc.getTextWidth(limpio);
+    var tamano = Math.min(8.2, (10 * anchoMax) / ancho10);
+
+    if (tamano >= 5.2) {
+      doc.setFontSize(tamano);
+      doc.text(limpio, cx, cy, { align: 'center', baseline: 'middle' });
+      return;
+    }
+
+    var partes = limpio.split('/');
+    if (partes.length === 3) {
+      var linea1 = partes[0] + '/' + partes[1] + '/';
+      var linea2 = partes[2];
+      doc.setFontSize(10);
+      var anchoPar = Math.max(doc.getTextWidth(linea1), doc.getTextWidth(linea2));
+      var tamanoPar = Math.min(6.0, (10 * anchoMax) / anchoPar);
+      doc.setFontSize(Math.max(tamanoPar, 4.6));
+      doc.text(linea1, cx, cy - 1.1, { align: 'center', baseline: 'middle' });
+      doc.text(linea2, cx, cy + 1.1, { align: 'center', baseline: 'middle' });
+      return;
+    }
+
+    doc.setFontSize(Math.max(tamano, 4.6));
+    doc.text(limpio, cx, cy, { align: 'center', baseline: 'middle' });
+  }
+
+  /**
+   * Número de territorio en la primera columna (rojo, negrita).
+   * En filas de continuación agrega "(cont.)".
+   */
+  function dibujarNumeroTerritorio(doc, fila, cx, cy, anchoMax) {
+    var numero = String(fila.numero == null ? '' : fila.numero).trim();
+    if (!numero) {
+      return;
+    }
+
+    aplicarColor(doc, COLOR_ROJO);
+    doc.setFont('helvetica', 'bold');
+
+    if (fila.continuacion) {
+      doc.setFontSize(10);
+      var ancho10 = doc.getTextWidth(numero);
+      var tamanoNum = Math.min(14, (10 * anchoMax) / ancho10);
+      tamanoNum = Math.max(tamanoNum, 7);
+      doc.setFontSize(tamanoNum);
+      doc.text(numero, cx, cy - 1.3, { align: 'center', baseline: 'middle' });
+      doc.setFontSize(5.6);
+      doc.text('(cont.)', cx, cy + 2.6, { align: 'center', baseline: 'middle' });
+    } else {
+      doc.setFontSize(10);
+      var anchoNum10 = doc.getTextWidth(numero);
+      var tamano = Math.min(23, (10 * anchoMax) / anchoNum10);
+      tamano = Math.max(tamano, 8);
+      doc.setFontSize(tamano);
+      doc.text(numero, cx, cy, { align: 'center', baseline: 'middle' });
+    }
+
+    aplicarColor(doc, COLOR_TEXTO);
+  }
+
+  /**
+   * Dibuja una página completa del Registro de Asignación de Territorio.
+   */
+  function dibujarPagina(doc, pagina, numeroPagina, totalPaginas, meta) {
+    var D = PDF_DISENO;
+    var izq = D.MARGEN;
+    var der = izq + D.ANCHO_TABLA;
+    var yTabla = D.Y_TABLA;
+    var yEncBottom = yTabla + D.ALTO_ENCABEZADO;
+    var altoTabla = D.ALTO_ENCABEZADO + D.FILAS_POR_PAGINA * D.ALTO_FILA;
+    var yTablaBottom = yTabla + altoTabla;
+    var xNumDer = izq + D.COL_NUM;
+    var xUltimaDer = xNumDer + D.COL_ULTIMA;
+    var xBloque0 = xUltimaDer;
+    var anio = meta && meta.anio ? String(meta.anio) : '';
+
+    // Fondo gris del encabezado.
+    doc.setFillColor(
+      COLOR_GRIS_ENCABEZADO[0],
+      COLOR_GRIS_ENCABEZADO[1],
+      COLOR_GRIS_ENCABEZADO[2]
+    );
+    doc.rect(izq, yTabla, D.ANCHO_TABLA, D.ALTO_ENCABEZADO, 'F');
+
+    doc.setDrawColor(COLOR_TEXTO[0], COLOR_TEXTO[1], COLOR_TEXTO[2]);
+
+    // Líneas finas internas: subcolumnas y división nombre/fechas.
+    doc.setLineWidth(D.GRUESO_FINA);
+    for (var b = 0; b < 4; b++) {
+      var xCentroEnc = xBloque0 + b * D.ANCHO_BLOQUE + D.ANCHO_BLOQUE / 2;
+      doc.line(xCentroEnc, yTabla + 6.0, xCentroEnc, yEncBottom);
+    }
+    for (var f = 0; f < D.FILAS_POR_PAGINA; f++) {
+      var yFila = yEncBottom + f * D.ALTO_FILA;
+      var yMedio = yFila + D.ALTO_FILA / 2;
+      doc.line(xBloque0, yMedio, der, yMedio);
+      for (var b2 = 0; b2 < 4; b2++) {
+        var xc = xBloque0 + b2 * D.ANCHO_BLOQUE + D.ANCHO_BLOQUE / 2;
+        doc.line(xc, yMedio, xc, yFila + D.ALTO_FILA);
+      }
+    }
+
+    // Separadores de fila y línea inferior del encabezado.
+    doc.setLineWidth(D.GRUESO_FILA);
+    doc.line(izq, yEncBottom, der, yEncBottom);
+    for (var f2 = 1; f2 < D.FILAS_POR_PAGINA; f2++) {
+      var ySep = yEncBottom + f2 * D.ALTO_FILA;
+      doc.line(izq, ySep, der, ySep);
+    }
+
+    // Líneas mayores verticales y borde exterior.
+    doc.setLineWidth(D.GRUESO_MAYOR);
+    var xs = [izq, xNumDer, xUltimaDer];
+    for (var bb = 1; bb <= 3; bb++) {
+      xs.push(xBloque0 + bb * D.ANCHO_BLOQUE);
+    }
+    xs.push(der);
+    xs.forEach(function (x) {
+      doc.line(x, yTabla, x, yTablaBottom);
+    });
+    doc.rect(izq, yTabla, D.ANCHO_TABLA, altoTabla, 'S');
+
+    // ---- Título ----
+    aplicarColor(doc, COLOR_TEXTO);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.text('REGISTRO DE ASIGNACIÓN DE TERRITORIO', 105, 23.6, { align: 'center' });
+
+    // ---- Año de servicio ----
+    if (anio) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text('Año de servicio:', izq, 33.4, { align: 'left' });
+      var anchoEtiqueta = doc.getTextWidth('Año de servicio:');
+      aplicarColor(doc, COLOR_ROJO);
+      doc.text(anio, izq + anchoEtiqueta + 2.0, 33.4, { align: 'left' });
+      aplicarColor(doc, COLOR_TEXTO);
+    }
+
+    // ---- Encabezado de la tabla ----
+    aplicarColor(doc, COLOR_TEXTO_ENCABEZADO);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.4);
+
+    var cxNum = izq + D.COL_NUM / 2;
+    textoCentrado(doc, 'Núm.', cxNum, yTabla + 4.8);
+    textoCentrado(doc, 'de terr.', cxNum, yTabla + 8.4);
+
+    var cxUltima = xNumDer + D.COL_ULTIMA / 2;
+    textoCentrado(doc, 'Última fecha', cxUltima, yTabla + 3.4);
+    textoCentrado(doc, 'en que se', cxUltima, yTabla + 7.4);
+    textoCentrado(doc, 'completó*', cxUltima, yTabla + 11.0);
+
+    for (var hb = 0; hb < 4; hb++) {
+      var xBloque = xBloque0 + hb * D.ANCHO_BLOQUE;
+      var cxBloque = xBloque + D.ANCHO_BLOQUE / 2;
+      var cxIzq = xBloque + D.ANCHO_BLOQUE / 4;
+      var cxDer = xBloque + (D.ANCHO_BLOQUE * 3) / 4;
+
+      doc.setFontSize(9.8);
+      textoCentrado(doc, 'Asignado a', cxBloque, yTabla + 3.9);
+      doc.setFontSize(7.4);
+      textoCentrado(doc, 'Fecha en que', cxIzq, yTabla + 7.5);
+      textoCentrado(doc, 'se asignó', cxIzq, yTabla + 10.9);
+      textoCentrado(doc, 'Fecha en que', cxDer, yTabla + 7.5);
+      textoCentrado(doc, 'se completó', cxDer, yTabla + 10.9);
+    }
+
+    // ---- Filas ----
+    var filas = (pagina && pagina.filas) || [];
+    for (var r = 0; r < D.FILAS_POR_PAGINA; r++) {
+      var fila = filas[r] || null;
+      if (!fila) {
+        continue;
+      }
+
+      var yFila2 = yEncBottom + r * D.ALTO_FILA;
+      var yMedio2 = yFila2 + D.ALTO_FILA / 2;
+      var centroFila = yFila2 + D.ALTO_FILA / 2;
+      var centroNombre = yFila2 + D.ALTO_FILA / 4;
+      var centroFecha = yMedio2 + D.ALTO_FILA / 4;
+
+      aplicarColor(doc, COLOR_TEXTO);
+      dibujarNumeroTerritorio(doc, fila, cxNum, centroFila, D.COL_NUM - 1.4);
+
+      aplicarColor(doc, COLOR_TEXTO);
+      dibujarFechaEnCelda(
+        doc,
+        formatearFechaPdf(fila.ultimaFecha),
+        cxUltima,
+        centroFila,
+        D.COL_ULTIMA - 1.6
+      );
+
+      var bloques = fila.bloques || [];
+      for (var bi = 0; bi < 4; bi++) {
+        var bloque = bloques[bi];
+        if (!bloque) {
+          continue;
+        }
+        var xBloque2 = xBloque0 + bi * D.ANCHO_BLOQUE;
+        var cxBloque2 = xBloque2 + D.ANCHO_BLOQUE / 2;
+        var cxIzq2 = xBloque2 + D.ANCHO_BLOQUE / 4;
+        var cxDer2 = xBloque2 + (D.ANCHO_BLOQUE * 3) / 4;
+
+        aplicarColor(doc, COLOR_TEXTO);
+        dibujarNombreEnCelda(doc, bloque.hermano, cxBloque2, centroNombre, D.ANCHO_BLOQUE - 1.2);
+        dibujarFechaEnCelda(
+          doc,
+          formatearFechaPdf(bloque.fechaAsignacion),
+          cxIzq2,
+          centroFecha,
+          D.ANCHO_BLOQUE / 2 - 1.0
+        );
+        dibujarFechaEnCelda(
+          doc,
+          formatearFechaPdf(bloque.fechaCompletado),
+          cxDer2,
+          centroFecha,
+          D.ANCHO_BLOQUE / 2 - 1.0
+        );
+      }
+    }
+
+    // ---- Pie de página ----
+    aplicarColor(doc, COLOR_PIE);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.9);
+    doc.text(
+      '*Cuando comience una nueva página, anote en esta columna la última fecha en que los territorios se completaron.',
+      izq,
+      279.0,
+      { align: 'left' }
+    );
+    doc.setFontSize(9.6);
+    doc.text('S-13-S  ' + numeroPagina + '/' + totalPaginas, izq, 285.4, { align: 'left' });
+
+    aplicarColor(doc, COLOR_TEXTO);
+  }
+
+  /* ============================================================
+     Librerías (jsPDF y PDF.js) y visor
+     ============================================================ */
+
+  function cargarScriptPdf(url) {
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = url;
+      script.async = true;
+      script.onload = function () {
+        resolve();
+      };
+      script.onerror = function () {
+        reject(new Error('No se pudo cargar ' + url));
+      };
+      document.head.appendChild(script);
+    });
+  }
+
+  function cargarLibreriasPdf() {
+    var tieneJsPdf = !!(window.jspdf && window.jspdf.jsPDF);
+    var tienePdfJs = !!window.pdfjsLib;
+
+    if (tieneJsPdf && tienePdfJs) {
+      return Promise.resolve();
+    }
+
+    if (promesaCargaLibs) {
+      return promesaCargaLibs;
+    }
+
+    var tareas = [];
+    if (!tieneJsPdf) {
+      tareas.push(cargarScriptPdf(CDN_JSPDF));
+    }
+    if (!tienePdfJs) {
+      tareas.push(cargarScriptPdf(CDN_PDFJS));
+    }
+
+    promesaCargaLibs = Promise.all(tareas).then(
+      function () {
+        if (!(window.jspdf && window.jspdf.jsPDF)) {
+          promesaCargaLibs = null;
+          throw new Error('jsPDF no está disponible.');
+        }
+        if (!window.pdfjsLib) {
+          promesaCargaLibs = null;
+          throw new Error('PDF.js no está disponible.');
+        }
+      },
+      function (error) {
+        promesaCargaLibs = null;
+        throw error;
+      }
+    );
+    return promesaCargaLibs;
+  }
+
+  /**
+   * Prepara el worker de PDF.js. Se descarga el texto y se crea un blob
+   * para evitar bloqueos de workers entre dominios.
+   */
+  function prepararWorkerPdf() {
+    if (!window.pdfjsLib) {
+      return Promise.resolve();
+    }
+    var opciones = window.pdfjsLib.GlobalWorkerOptions;
+    if (opciones && opciones.workerSrc) {
+      return Promise.resolve();
+    }
+    if (promesaWorkerPdf) {
+      return promesaWorkerPdf;
+    }
+
+    promesaWorkerPdf = new Promise(function (resolve) {
+      var usarCdn = function () {
+        try {
+          if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = CDN_PDFJS_WORKER;
+          }
+        } catch (error) {
+          // Sin workerSrc el visor mostrará su propio error.
+        }
+        resolve();
+      };
+
+      if (
+        typeof fetch !== 'function' ||
+        typeof Blob !== 'function' ||
+        typeof URL === 'undefined' ||
+        !URL.createObjectURL
+      ) {
+        usarCdn();
+        return;
+      }
+
+      fetch(CDN_PDFJS_WORKER)
+        .then(function (respuesta) {
+          if (!respuesta.ok) {
+            throw new Error('worker');
+          }
+          return respuesta.text();
+        })
+        .then(function (texto) {
+          var url = URL.createObjectURL(
+            new Blob([texto], { type: 'application/javascript' })
+          );
+          if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = url;
+          }
+          resolve();
+        })
+        .catch(function () {
+          usarCdn();
+        });
+    });
+
+    return promesaWorkerPdf;
+  }
+
+  function renderizarPdf(bytes, operacion) {
+    limpiarPaginas();
+    if (dom.marcoVista) {
+      dom.marcoVista.hidden = false;
+    }
+    dom.paginas.innerHTML = '<p class="aviso pdf-cargando">Preparando las páginas…</p>';
+
+    var anchoCont = dom.paginas.clientWidth || dom.marcoVista.clientWidth || 320;
+    estado.anchoBase = Math.max(240, Math.min(820, anchoCont - 24));
+
+    return prepararWorkerPdf()
+      .then(function () {
+        if (operacion !== estado.op.generar) {
+          throw new Error('cancelado');
+        }
+        var copia = new Uint8Array(bytes.length);
+        copia.set(bytes);
+        return window.pdfjsLib.getDocument({ data: copia }).promise;
+      })
+      .then(function (pdfDoc) {
+        var total = pdfDoc.numPages;
+        if (estado.vista) {
+          estado.vista.totalPaginas = total;
+        }
+        var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        var anchoRender = Math.min(
+          1600,
+          Math.max(720, Math.round(estado.anchoBase * dpr * 1.25))
+        );
+
+        dom.paginas.innerHTML = '';
+        var cadena = Promise.resolve();
+
+        for (var n = 1; n <= total; n++) {
+          (function (numero) {
+            cadena = cadena.then(function () {
+              if (operacion !== estado.op.generar) {
+                throw new Error('cancelado');
+              }
+              mostrarEstado(
+                'Mostrando la vista previa (página ' + numero + ' de ' + total + ')…'
+              );
+              return pdfDoc.getPage(numero).then(function (paginaPdf) {
+                var vista1 = paginaPdf.getViewport({ scale: 1 });
+                var escala = anchoRender / vista1.width;
+                var vista = paginaPdf.getViewport({ scale: escala });
+
+                var canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.floor(vista.width));
+                canvas.height = Math.max(1, Math.floor(vista.height));
+                canvas.setAttribute('aria-label', 'Página ' + numero + ' de ' + total);
+
+                var contexto = canvas.getContext('2d');
+                return paginaPdf
+                  .render({ canvasContext: contexto, viewport: vista })
+                  .promise.then(function () {
+                    if (operacion !== estado.op.generar) {
+                      throw new Error('cancelado');
+                    }
+                    var envoltura = document.createElement('div');
+                    envoltura.className = 'pdf-pagina';
+                    envoltura.setAttribute('data-pagina', String(numero));
+                    envoltura.appendChild(canvas);
+                    dom.paginas.appendChild(envoltura);
+                    estado.vista.paginasCanvas.push(canvas);
+                    estado.vista.paginasEnvolturas.push(envoltura);
+                  });
+              });
+            });
+          })(n);
+        }
+
+        return cadena.then(
+          function () {
+            return pdfDoc.destroy().then(
+              function () {
+                return total;
+              },
+              function () {
+                return total;
+              }
+            );
+          },
+          function (error) {
+            try {
+              pdfDoc.destroy();
+            } catch (errorDestruir) {
+              // Se ignora.
+            }
+            throw error;
+          }
+        );
+      });
+  }
+
+  function prepararImpresion(canvases) {
+    var contenedor = document.getElementById('pdf-impresion');
+    if (!contenedor) {
+      contenedor = document.createElement('div');
+      contenedor.id = 'pdf-impresion';
+      contenedor.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(contenedor);
+    }
+    contenedor.innerHTML = '';
+
+    var promesas = [];
+    canvases.forEach(function (canvas) {
+      var imagenUrl = '';
+      try {
+        imagenUrl = canvas.toDataURL('image/png');
+      } catch (error) {
+        try {
+          imagenUrl = canvas.toDataURL('image/jpeg', 0.92);
+        } catch (error2) {
+          imagenUrl = '';
+        }
+      }
+      if (!imagenUrl) {
+        return;
+      }
+
+      var hoja = document.createElement('div');
+      hoja.className = 'pdf-impresion__hoja';
+      var imagen = document.createElement('img');
+      imagen.alt = '';
+      hoja.appendChild(imagen);
+      contenedor.appendChild(hoja);
+
+      promesas.push(
+        new Promise(function (resolve) {
+          imagen.onload = function () {
+            resolve();
+          };
+          imagen.onerror = function () {
+            resolve();
+          };
+          imagen.src = imagenUrl;
+        })
+      );
+    });
+
+    return Promise.all(promesas);
+  }
+
+  /* ============================================================
+     Controles del visor
+     ============================================================ */
+
+  function aplicarZoom() {
+    if (!estado.vista) {
+      actualizarBotones();
+      return;
+    }
+    var ancho = Math.max(120, Math.round(estado.anchoBase * estado.zoom));
+    var lienzos = estado.vista.paginasCanvas || [];
+    var envolturas = estado.vista.paginasEnvolturas || [];
+    for (var i = 0; i < lienzos.length; i++) {
+      lienzos[i].style.width = ancho + 'px';
+      lienzos[i].style.height = 'auto';
+      if (envolturas[i]) {
+        envolturas[i].style.width = ancho + 'px';
+      }
+    }
+    if (dom.zoomValor) {
+      dom.zoomValor.textContent = Math.round(estado.zoom * 100) + '%';
+    }
+    actualizarBotones();
+  }
+
+  function cambiarZoom(direccion) {
+    if (!estado.vista) {
+      return;
+    }
+    var indice = 0;
+    for (var i = 0; i < NIVELES_ZOOM.length; i++) {
+      if (Math.abs(NIVELES_ZOOM[i] - estado.zoom) < 0.01) {
+        indice = i;
+        break;
+      }
+    }
+    indice = Math.max(0, Math.min(NIVELES_ZOOM.length - 1, indice + direccion));
+    if (Math.abs(NIVELES_ZOOM[indice] - estado.zoom) < 0.01) {
+      return;
+    }
+    estado.zoom = NIVELES_ZOOM[indice];
+    aplicarZoom();
+  }
+
+  function irAPagina(numero) {
+    if (!estado.vista) {
+      return;
+    }
+    var total = estado.vista.totalPaginas || 0;
+    if (!total) {
+      return;
+    }
+    numero = Math.max(1, Math.min(total, numero));
+    estado.paginaActual = numero;
+    actualizarNavegacion();
+
+    var envoltura =
+      estado.vista.paginasEnvolturas && estado.vista.paginasEnvolturas[numero - 1];
+    if (envoltura && envoltura.scrollIntoView) {
+      try {
+        envoltura.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (error) {
+        try {
+          envoltura.scrollIntoView(true);
+        } catch (error2) {
+          // Se ignora.
+        }
+      }
+    }
+  }
+
+  function actualizarNavegacion() {
+    var total = estado.vista ? estado.vista.totalPaginas || 0 : 0;
+    if (dom.indicadorPagina) {
+      dom.indicadorPagina.textContent =
+        'Página ' + (total ? estado.paginaActual : 0) + ' de ' + total;
+    }
+    actualizarBotones();
+  }
+
+  function alCambiarTamano() {
+    if (!estado.vista || estado.zoom !== 1 || !dom.paginas) {
+      return;
+    }
+    var anchoCont = dom.paginas.clientWidth || 320;
+    var nuevo = Math.max(240, Math.min(820, anchoCont - 24));
+    if (Math.abs(nuevo - estado.anchoBase) < 2) {
+      return;
+    }
+    estado.anchoBase = nuevo;
+    aplicarZoom();
+  }
+
+  /* ============================================================
+     Imprimir, descargar y guardar en Drive
+     ============================================================ */
+
+  function imprimirPdf() {
+    if (!estado.vista || !estado.vista.listoParaImprimir) {
+      return;
+    }
+    try {
+      window.print();
+    } catch (error) {
+      mostrarAviso('No se pudo abrir la ventana de impresión del navegador.', 'error');
+    }
+  }
+
+  function descargarPdf() {
+    if (!estado.vista || !estado.vista.blob) {
+      return;
+    }
+    var nombre = estado.vista.nombreArchivo || nombreArchivoPdf(estado.vista.anio);
+    var url;
+    try {
+      url = URL.createObjectURL(estado.vista.blob);
+    } catch (error) {
+      mostrarAviso('No se pudo preparar la descarga del PDF.', 'error');
+      return;
+    }
+
+    var enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = nombre;
+    enlace.rel = 'noopener';
+    enlace.style.display = 'none';
+    document.body.appendChild(enlace);
+    try {
+      enlace.click();
+    } catch (error) {
+      mostrarAviso('No se pudo iniciar la descarga. Inténtalo otra vez.', 'error');
+    }
+    document.body.removeChild(enlace);
+    setTimeout(function () {
+      try {
+        URL.revokeObjectURL(url);
+      } catch (error) {
+        // Se ignora.
+      }
+    }, 6000);
+  }
+
+  function abrirConfigPdf() {
+    if (!dom.config) {
+      return;
+    }
+    dom.config.open = true;
+    if (dom.carpetaId) {
+      try {
+        dom.carpetaId.focus();
+      } catch (error) {
+        // Se ignora.
+      }
+    }
+  }
+
+  function guardarEnDrive() {
+    if (!estado.vista || estado.guardando) {
+      return;
+    }
+    var token = obtenerToken();
+    if (!token) {
+      mostrarAviso('Tu sesión terminó. Vuelve a entrar.', 'error');
+      return;
+    }
+
+    if (!estado.config.configurada || !estado.config.valida) {
+      mostrarAviso(
+        estado.config.configurada && estado.config.mensaje
+          ? estado.config.mensaje
+          : 'Primero configura el ID de la carpeta principal en «Configuración de Google Drive».',
+        'error'
+      );
+      abrirConfigPdf();
+      return;
+    }
+
+    estado.guardando = true;
+    var operacion = ++estado.op.guardar;
+    var vista = estado.vista;
+    ocultarAviso();
+    ocultarResultadoDrive();
+    mostrarEstado('Guardando el documento en Google Drive…');
+    actualizarBotones();
+
+    apiGuardarPdfEnDrive(token, vista.anio, vista.base64).then(
+      function (respuesta) {
+        if (operacion !== estado.op.guardar) {
+          return;
+        }
+        estado.guardando = false;
+        mostrarEstado('');
+        if (!respuesta || !respuesta.ok) {
+          if (respuesta && respuesta.codigo === 'SIN_CONFIGURACION') {
+            estado.config.valida = false;
+            estado.config.mensaje = respuesta.mensaje || '';
+            renderConfig(false);
+            abrirConfigPdf();
+          }
+          mostrarAviso(
+            (respuesta && respuesta.mensaje) ||
+              'No pude guardar el documento en Google Drive.',
+            'error'
+          );
+          actualizarBotones();
+          return;
+        }
+        mostrarResultadoDrive(respuesta);
+        actualizarBotones();
+      },
+      function (error) {
+        if (operacion !== estado.op.guardar) {
+          return;
+        }
+        estado.guardando = false;
+        mostrarEstado('');
+        mostrarAviso(
+          (error && error.message) ||
+            'No pude guardar el documento en Google Drive. Revisa tu conexión e inténtalo otra vez.',
+          'error'
+        );
+        actualizarBotones();
+      }
+    );
+  }
+
+  function mostrarResultadoDrive(respuesta) {
+    if (!dom.resultado) {
+      return;
+    }
+    dom.resultadoNombre.textContent = respuesta.nombreArchivo || '';
+    dom.resultadoAnio.textContent = respuesta.anio || '';
+    var destino = '';
+    if (respuesta.carpetaPrincipal) {
+      destino += respuesta.carpetaPrincipal;
+    }
+    if (respuesta.carpetaNombre) {
+      destino += (destino ? ' / ' : '') + respuesta.carpetaNombre;
+    }
+    dom.resultadoCarpeta.textContent = destino || 'Google Drive';
+
+    if (respuesta.archivoUrl) {
+      dom.abrirDocumento.href = respuesta.archivoUrl;
+      dom.abrirDocumento.hidden = false;
+    } else {
+      dom.abrirDocumento.removeAttribute('href');
+      dom.abrirDocumento.hidden = true;
+    }
+    if (respuesta.carpetaUrl) {
+      dom.abrirCarpeta.href = respuesta.carpetaUrl;
+      dom.abrirCarpeta.hidden = false;
+    } else {
+      dom.abrirCarpeta.removeAttribute('href');
+      dom.abrirCarpeta.hidden = true;
+    }
+
+    dom.resultado.hidden = false;
+    if (dom.resultado.scrollIntoView) {
+      try {
+        dom.resultado.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (error) {
+        // Se ignora.
+      }
+    }
+  }
+
+  function ocultarResultadoDrive() {
+    if (!dom.resultado) {
+      return;
+    }
+    dom.resultado.hidden = true;
+    if (dom.resultadoNombre) {
+      dom.resultadoNombre.textContent = '';
+    }
+    if (dom.resultadoAnio) {
+      dom.resultadoAnio.textContent = '';
+    }
+    if (dom.resultadoCarpeta) {
+      dom.resultadoCarpeta.textContent = '';
+    }
+    if (dom.abrirDocumento) {
+      dom.abrirDocumento.removeAttribute('href');
+      dom.abrirDocumento.hidden = true;
+    }
+    if (dom.abrirCarpeta) {
+      dom.abrirCarpeta.removeAttribute('href');
+      dom.abrirCarpeta.hidden = true;
+    }
+  }
+
+  /* ============================================================
+     Mensajes y estado de botones
+     ============================================================ */
+
+  function mostrarAviso(texto, tipo) {
+    if (!dom.aviso) {
+      return;
+    }
+    dom.aviso.className = 'mensaje';
+    if (tipo === 'error') {
+      dom.aviso.classList.add('mensaje--error');
+    } else if (tipo === 'exito') {
+      dom.aviso.classList.add('mensaje--exito');
+    } else {
+      dom.aviso.classList.add('mensaje--info');
+    }
+    dom.aviso.textContent = texto || '';
+    dom.aviso.hidden = !texto;
+  }
+
+  function ocultarAviso() {
+    if (!dom.aviso) {
+      return;
+    }
+    dom.aviso.textContent = '';
+    dom.aviso.hidden = true;
+  }
+
+  function mostrarEstado(texto) {
+    if (!dom.estado) {
+      return;
+    }
+    dom.estado.textContent = texto || '';
+    dom.estado.hidden = !texto;
+  }
+
+  function mostrarResumen(texto) {
+    if (!dom.resumen) {
+      return;
+    }
+    dom.resumen.textContent = texto || '';
+    dom.resumen.hidden = !texto;
+  }
+
+  function mostrarMensajeConfig(texto, tipo) {
+    if (!dom.configMensaje) {
+      return;
+    }
+    dom.configMensaje.className = 'mensaje';
+    if (tipo === 'error') {
+      dom.configMensaje.classList.add('mensaje--error');
+    } else if (tipo === 'exito') {
+      dom.configMensaje.classList.add('mensaje--exito');
+    } else {
+      dom.configMensaje.classList.add('mensaje--info');
+    }
+    dom.configMensaje.textContent = texto || '';
+    dom.configMensaje.hidden = !texto;
+  }
+
+  function ocultarMensajeConfig() {
+    if (!dom.configMensaje) {
+      return;
+    }
+    dom.configMensaje.textContent = '';
+    dom.configMensaje.hidden = true;
+  }
+
+  function actualizarBotones() {
+    if (!dom.listo) {
+      return;
+    }
+    var conToken = !!obtenerToken();
+    var anio = dom.anio ? dom.anio.value : '';
+    var puedeGenerar =
+      conToken && !estado.generando && !estado.guardando && /^\d{4}$/.test(anio);
+    var listo = !!estado.vista && !estado.generando && !estado.guardando;
+
+    dom.btnGenerar.disabled = !puedeGenerar;
+    dom.btnGenerar.textContent = estado.generando
+      ? 'GENERANDO VISTA PREVIA…'
+      : 'GENERAR VISTA PREVIA';
+    dom.btnDescargar.disabled = !listo;
+    dom.btnImprimir.disabled = !listo || !estado.vista.listoParaImprimir;
+    dom.btnGuardar.disabled = !listo;
+    dom.btnActualizar.disabled = !listo;
+    if (dom.btnGuardarConfig) {
+      dom.btnGuardarConfig.disabled = estado.guardandoConfig || estado.guardando;
+      dom.btnGuardarConfig.textContent = estado.guardandoConfig
+        ? 'Validando…'
+        : 'Guardar carpeta';
+    }
+
+    var total = estado.vista && estado.vista.paginasCanvas.length
+      ? estado.vista.totalPaginas
+      : 0;
+    dom.btnAnterior.disabled = !total || estado.paginaActual <= 1;
+    dom.btnSiguiente.disabled = !total || estado.paginaActual >= total;
+    dom.btnMas.disabled = !estado.vista || estado.zoom >= NIVELES_ZOOM[NIVELES_ZOOM.length - 1];
+    dom.btnMenos.disabled = !estado.vista || estado.zoom <= NIVELES_ZOOM[0];
+    dom.btnAjustar.disabled = !estado.vista || Math.abs(estado.zoom - 1) < 0.01;
+  }
+})();
+  </script>

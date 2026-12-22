@@ -1,0 +1,40 @@
+    <!-- Vista de entrada. Es la primera que se ve al abrir la aplicación. -->
+<section id="vista-login" class="vista vista--activa">
+  <main class="login">
+    <div class="login__caja">
+      <h1 class="login__titulo">Sistema de Territorios</h1>
+      <p class="login__ayuda">Entra con tu usuario y tu contraseña.</p>
+
+      <form id="form-login" class="formulario" novalidate onsubmit="return false;">
+        <div class="campo">
+          <label class="campo__etiqueta" for="usuario">Usuario</label>
+          <input
+            class="campo__entrada"
+            id="usuario"
+            name="usuario"
+            type="text"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            required>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="clave">Contraseña</label>
+          <input
+            class="campo__entrada"
+            id="clave"
+            name="clave"
+            type="password"
+            autocomplete="current-password"
+            required>
+        </div>
+
+        <p id="error-login" class="mensaje mensaje--error" role="alert" hidden></p>
+
+        <button id="btn-entrar" class="boton boton--principal" type="submit">Entrar</button>
+      </form>
+    </div>
+  </main>
+</section>
+

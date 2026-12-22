@@ -1,0 +1,4184 @@
+  <script>
+    /* ============================================================
+   Sistema de Territorios — login y navegación del panel
+   Fase 3: dashboard con menú lateral y tarjetas de resumen.
+   Sin Google Maps ni PDF.
+   ============================================================ */
+
+(function () {
+  'use strict';
+
+  var SECCIONES = {
+    dashboard: 'Dashboard',
+    territorios: 'Administrar Territorios',
+    hermanos: 'Hermanos',
+    asignaciones: 'Asignaciones',
+    historial: 'Historial',
+    mapa: 'Mapa',
+    pdf: 'PDF'
+  };
+
+  var vistaLogin;
+  var vistaDashboard;
+  var formLogin;
+  var inputUsuario;
+  var inputClave;
+  var errorLogin;
+  var btnEntrar;
+
+  var menuLateral;
+  var fondoMenu;
+  var btnAbrirMenu;
+  var btnCerrarMenu;
+  var btnSalir;
+  var usuarioActivo;
+  var tituloPantalla;
+
+  var avisoResumen;
+  var numeros = {};
+
+  var tarjetasDashboard = [];
+  var panelesDashboard = [];
+  var panelDashboardActivo = '';
+  var dashboardDatos = null;
+  var tablasDashboard = {};
+  var graficoTerritorios = null;
+  var cargandoDashboard = false;
+  var btnActualizarDashboard;
+  var textoEstadoDashboard;
+  var estadisticaAnio;
+  var estadisticaDesde;
+  var estadisticaHasta;
+  var btnLimpiarEstadisticas;
+  var totalCompletados;
+  var avisoEstadisticas;
+  var avisoGrafico;
+  var marcoGrafico;
+
+  var formAsignacion;
+  var selectTerritorio;
+  var selectHermano;
+  var fechaAsignacion;
+  var mensajeAsignacion;
+  var textoAnio;
+  var btnGuardarAsignacion;
+
+  var listaActivas;
+  var activasVacio;
+  var avisoActivas;
+
+  var formHistorial;
+  var histTerritorio;
+  var histHermano;
+  var histAnio;
+  var btnLimpiarHistorial;
+  var avisoHistorial;
+  var textoHistorial;
+  var cuerpoHistorial;
+  var historialVacio;
+
+  var tokenSesion = '';
+
+  var formTerritorio;
+  var tituloFormTerritorio;
+  var territorioId;
+  var territorioNumero;
+  var territorioNombre;
+  var territorioLink;
+  var territorioCoordenadas;
+  var mensajeTerritorio;
+  var btnGuardarTerritorio;
+  var btnCancelarTerritorio;
+  var formBuscarTerritorios;
+  var buscarTerritorioNumero;
+  var btnLimpiarTerritorios;
+  var avisoTerritorios;
+  var textoTerritorios;
+  var cuerpoTerritorios;
+  var territoriosVacio;
+  var territoriosActuales = [];
+
+  var bloqueFormHermano;
+  var formHermano;
+  var tituloFormHermano;
+  var hermanoId;
+  var hermanoNombre;
+  var hermanoActivo;
+  var mensajeHermano;
+  var btnAgregarHermano;
+  var btnCancelarHermano;
+  var btnGuardarHermano;
+  var avisoHermanos;
+  var estadoHermanos;
+  var textoHermanos;
+  var cuerpoHermanos;
+  var hermanosVacio;
+  var hermanosActuales = [];
+  var hermanoPendienteEliminar = null;
+  var modalEliminarHermano;
+  var modalEliminarHermanoMensaje;
+  var btnCancelarEliminarHermano;
+  var btnConfirmarEliminarHermano;
+
+  var territorioGeoJSON;
+  var territorioKml;
+  var btnProcesarKml;
+  var btnQuitarPoligono;
+  var campoCoordenadas;
+  var estadoKml;
+  var modalConfirmarEliminar;
+  var modalEliminarMensaje;
+  var btnCancelarEliminar;
+  var btnConfirmarEliminar;
+  var territorioPendienteEliminar = null;
+  var bloqueVisor;
+  var tituloVisor;
+  var textoVisor;
+  var mapaTerritorio;
+  var btnAbrirGoogle;
+  var mapaVisor = null;
+  var capaVisor = null;
+  var btnVerGoogle;
+  var mensajeVisorGoogle;
+  var alternativaGoogle;
+  var enlaceAlternativaGoogle;
+  var territorioEnVisor = null;
+  var mapaGeneralTerritorios = { estado: 'inicial', configurado: false, valido: false, mid: '', mensaje: '' };
+
+  var formMapa;
+  var mapaEnlace;
+  var mensajeMapa;
+  var estadoMapa;
+  var avisoMapa;
+  var textoMapaCargando;
+  var textoMapaVacio;
+  var tituloFormMapa;
+  var bloqueMapa;
+  var mapaMarco;
+  var mapaIframe;
+  var mapaNoIncrustable;
+  var btnAbrirMyMaps;
+  var btnEditarMapa;
+  var btnQuitarMapa;
+  var btnGuardarMapa;
+  var btnCancelarMapa;
+  var mapaActual = null;
+  var temporizadorMapa = null;
+  var mapaMarcoCargado = false;
+  var TIEMPO_ESPERA_MAPA = 12000;
+
+  var PATRON_COORDENADAS_SIMPLES = /^(-?\d+(?:[.,]\d+)?)\s*,\s*(-?\d+(?:[.,]\d+)?)$/;
+  var PATRON_NUMERO_KML = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+  var LIMITE_CARACTERES_CELDA = 50000;
+
+  document.addEventListener('DOMContentLoaded', iniciar);
+
+  function iniciar() {
+    vistaLogin = document.getElementById('vista-login');
+    vistaDashboard = document.getElementById('vista-dashboard');
+    formLogin = document.getElementById('form-login');
+    inputUsuario = document.getElementById('usuario');
+    inputClave = document.getElementById('clave');
+    errorLogin = document.getElementById('error-login');
+    btnEntrar = document.getElementById('btn-entrar');
+
+    menuLateral = document.getElementById('menu-lateral');
+    fondoMenu = document.getElementById('fondo-menu');
+    btnAbrirMenu = document.getElementById('btn-abrir-menu');
+    btnCerrarMenu = document.getElementById('btn-cerrar-menu');
+    btnSalir = document.getElementById('btn-salir');
+    usuarioActivo = document.getElementById('usuario-activo');
+    tituloPantalla = document.getElementById('titulo-pantalla');
+    avisoResumen = document.getElementById('aviso-resumen');
+
+    numeros = {
+      territorios: document.getElementById('tarjeta-territorios'),
+      asignados: document.getElementById('tarjeta-asignados'),
+      disponibles: document.getElementById('tarjeta-disponibles'),
+      hermanos: document.getElementById('tarjeta-hermanos')
+    };
+
+    tarjetasDashboard = Array.prototype.slice.call(document.querySelectorAll('.tarjeta--accion'));
+    panelesDashboard = Array.prototype.slice.call(document.querySelectorAll('.panel-dashboard'));
+    btnActualizarDashboard = document.getElementById('btn-actualizar-dashboard');
+    textoEstadoDashboard = document.getElementById('texto-estado-dashboard');
+    estadisticaAnio = document.getElementById('estadistica-anio');
+    estadisticaDesde = document.getElementById('estadistica-desde');
+    estadisticaHasta = document.getElementById('estadistica-hasta');
+    btnLimpiarEstadisticas = document.getElementById('btn-limpiar-estadisticas');
+    totalCompletados = document.getElementById('total-completados');
+    avisoEstadisticas = document.getElementById('aviso-estadisticas');
+    avisoGrafico = document.getElementById('aviso-grafico');
+    marcoGrafico = document.getElementById('grafico-marco');
+
+    formAsignacion = document.getElementById('form-asignacion');
+    selectTerritorio = document.getElementById('asignacion-territorio');
+    selectHermano = document.getElementById('asignacion-hermano');
+    fechaAsignacion = document.getElementById('asignacion-fecha');
+    mensajeAsignacion = document.getElementById('mensaje-asignacion');
+    textoAnio = document.getElementById('texto-anio');
+    btnGuardarAsignacion = document.getElementById('btn-guardar-asignacion');
+
+    listaActivas = document.getElementById('lista-activas');
+    activasVacio = document.getElementById('activas-vacio');
+    avisoActivas = document.getElementById('aviso-activas');
+
+    formHistorial = document.getElementById('form-historial');
+    histTerritorio = document.getElementById('historial-territorio');
+    histHermano = document.getElementById('historial-hermano');
+    histAnio = document.getElementById('historial-anio');
+    btnLimpiarHistorial = document.getElementById('btn-limpiar-historial');
+    avisoHistorial = document.getElementById('aviso-historial');
+    textoHistorial = document.getElementById('texto-historial');
+    cuerpoHistorial = document.getElementById('cuerpo-historial');
+    historialVacio = document.getElementById('historial-vacio');
+
+    formTerritorio = document.getElementById('form-territorio');
+    tituloFormTerritorio = document.getElementById('titulo-form-territorio');
+    territorioId = document.getElementById('territorio-id');
+    territorioNumero = document.getElementById('territorio-numero');
+    territorioNombre = document.getElementById('territorio-nombre');
+    territorioLink = document.getElementById('territorio-link');
+    territorioCoordenadas = document.getElementById('territorio-coordenadas');
+    mensajeTerritorio = document.getElementById('mensaje-territorio');
+    btnGuardarTerritorio = document.getElementById('btn-guardar-territorio');
+    btnCancelarTerritorio = document.getElementById('btn-cancelar-territorio');
+    formBuscarTerritorios = document.getElementById('form-buscar-territorios');
+    buscarTerritorioNumero = document.getElementById('buscar-territorio-numero');
+    btnLimpiarTerritorios = document.getElementById('btn-limpiar-territorios');
+    avisoTerritorios = document.getElementById('aviso-territorios');
+    textoTerritorios = document.getElementById('texto-territorios');
+    cuerpoTerritorios = document.getElementById('cuerpo-territorios');
+    territoriosVacio = document.getElementById('territorios-vacio');
+
+    territorioGeoJSON = document.getElementById('territorio-geojson');
+    territorioKml = document.getElementById('territorio-kml');
+    btnProcesarKml = document.getElementById('btn-procesar-kml');
+    btnQuitarPoligono = document.getElementById('btn-quitar-poligono');
+    campoCoordenadas = document.getElementById('campo-coordenadas');
+    estadoKml = document.getElementById('estado-kml');
+    bloqueVisor = document.getElementById('bloque-visor');
+    tituloVisor = document.getElementById('titulo-visor');
+    textoVisor = document.getElementById('texto-visor');
+    mapaTerritorio = document.getElementById('mapa-territorio');
+    btnAbrirGoogle = document.getElementById('btn-abrir-google');
+    btnVerGoogle = document.getElementById('btn-ver-google');
+    mensajeVisorGoogle = document.getElementById('mensaje-visor-google');
+    alternativaGoogle = document.getElementById('alternativa-google');
+    enlaceAlternativaGoogle = document.getElementById('enlace-alternativa-google');
+    modalConfirmarEliminar = document.getElementById('modal-confirmar-eliminar');
+    modalEliminarMensaje = document.getElementById('modal-eliminar-mensaje');
+    btnCancelarEliminar = document.getElementById('btn-cancelar-eliminar');
+    btnConfirmarEliminar = document.getElementById('btn-confirmar-eliminar');
+
+    formMapa = document.getElementById('form-mapa');
+    mapaEnlace = document.getElementById('mapa-enlace');
+    mensajeMapa = document.getElementById('mensaje-mapa');
+    estadoMapa = document.getElementById('estado-mapa');
+    avisoMapa = document.getElementById('aviso-mapa');
+    bloqueFormHermano = document.getElementById('bloque-form-hermano');
+    formHermano = document.getElementById('form-hermano');
+    tituloFormHermano = document.getElementById('titulo-form-hermano');
+    hermanoId = document.getElementById('hermano-id');
+    hermanoNombre = document.getElementById('hermano-nombre');
+    hermanoActivo = document.getElementById('hermano-activo');
+    mensajeHermano = document.getElementById('mensaje-hermano');
+    btnAgregarHermano = document.getElementById('btn-agregar-hermano');
+    btnCancelarHermano = document.getElementById('btn-cancelar-hermano');
+    btnGuardarHermano = document.getElementById('btn-guardar-hermano');
+    avisoHermanos = document.getElementById('aviso-hermanos');
+    estadoHermanos = document.getElementById('estado-hermanos');
+    textoHermanos = document.getElementById('texto-hermanos');
+    cuerpoHermanos = document.getElementById('cuerpo-hermanos');
+    hermanosVacio = document.getElementById('hermanos-vacio');
+    modalEliminarHermano = document.getElementById('modal-eliminar-hermano');
+    modalEliminarHermanoMensaje = document.getElementById('modal-hermano-mensaje');
+    btnCancelarEliminarHermano = document.getElementById('btn-cancelar-eliminar-hermano');
+    btnConfirmarEliminarHermano = document.getElementById('btn-confirmar-eliminar-hermano');
+
+    textoMapaCargando = document.getElementById('texto-mapa-cargando');
+    textoMapaVacio = document.getElementById('texto-mapa-vacio');
+    tituloFormMapa = document.getElementById('titulo-form-mapa');
+    bloqueMapa = document.getElementById('mapa-config');
+    mapaMarco = document.getElementById('mapa-marco');
+    mapaIframe = document.getElementById('mapa-general-iframe');
+    mapaNoIncrustable = document.getElementById('mapa-no-incrustable');
+    btnAbrirMyMaps = document.getElementById('btn-abrir-mymaps');
+    btnEditarMapa = document.getElementById('btn-editar-mapa');
+    btnQuitarMapa = document.getElementById('btn-quitar-mapa');
+    btnGuardarMapa = document.getElementById('btn-guardar-mapa');
+    btnCancelarMapa = document.getElementById('btn-cancelar-mapa');
+
+    if (!vistaLogin || !vistaDashboard || !formLogin) {
+      return;
+    }
+
+    formLogin.addEventListener('submit', alEntrar);
+    inputUsuario.addEventListener('input', ocultarError);
+    inputClave.addEventListener('input', ocultarError);
+    formAsignacion.addEventListener('submit', alGuardarAsignacion);
+    formHistorial.addEventListener('submit', alBuscarHistorial);
+    btnLimpiarHistorial.addEventListener('click', limpiarFiltrosHistorial);
+    formTerritorio.addEventListener('submit', alGuardarTerritorio);
+    btnCancelarTerritorio.addEventListener('click', cancelarEdicionTerritorio);
+    formBuscarTerritorios.addEventListener('submit', alBuscarTerritorios);
+    btnLimpiarTerritorios.addEventListener('click', limpiarBusquedaTerritorios);
+    btnProcesarKml.addEventListener('click', alProcesarKml);
+    btnQuitarPoligono.addEventListener('click', quitarPoligono);
+    btnCancelarEliminar.addEventListener('click', cerrarModalEliminar);
+    btnConfirmarEliminar.addEventListener('click', confirmarEliminarTerritorioAccion);
+    tarjetasDashboard.forEach(function (tarjeta) {
+      tarjeta.addEventListener('click', function () {
+        alternarPanelDashboard(tarjeta.getAttribute('data-panel'));
+      });
+    });
+    panelesDashboard.forEach(function (panel) {
+      var boton = panel.querySelector('[data-cerrar-panel]');
+      if (boton) {
+        boton.addEventListener('click', cerrarPanelesDashboard);
+      }
+    });
+    if (btnActualizarDashboard) {
+      btnActualizarDashboard.addEventListener('click', function () {
+        cargarDashboard(true);
+      });
+    }
+    if (estadisticaAnio) {
+      estadisticaAnio.addEventListener('change', actualizarEstadisticas);
+    }
+    if (estadisticaDesde) {
+      estadisticaDesde.addEventListener('change', actualizarEstadisticas);
+    }
+    if (estadisticaHasta) {
+      estadisticaHasta.addEventListener('change', actualizarEstadisticas);
+    }
+    if (btnLimpiarEstadisticas) {
+      btnLimpiarEstadisticas.addEventListener('click', function () {
+        if (estadisticaAnio) estadisticaAnio.value = '';
+        if (estadisticaDesde) estadisticaDesde.value = '';
+        if (estadisticaHasta) estadisticaHasta.value = '';
+        actualizarEstadisticas();
+      });
+    }
+    btnVerGoogle.addEventListener('click', alPulsarVerGoogle);
+    modalConfirmarEliminar.addEventListener('click', function (evento) {
+      if (evento.target === modalConfirmarEliminar) {
+        cerrarModalEliminar();
+      }
+    });
+    formHermano.addEventListener('submit', alGuardarHermano);
+    btnAgregarHermano.addEventListener('click', abrirFormularioHermano);
+    btnCancelarHermano.addEventListener('click', cancelarFormularioHermano);
+    btnCancelarEliminarHermano.addEventListener('click', cerrarModalEliminarHermano);
+    btnConfirmarEliminarHermano.addEventListener('click', confirmarEliminarHermanoAccion);
+    modalEliminarHermano.addEventListener('click', function (evento) {
+      if (evento.target === modalEliminarHermano) {
+        cerrarModalEliminarHermano();
+      }
+    });
+    formMapa.addEventListener('submit', alGuardarMapa);
+    btnEditarMapa.addEventListener('click', editarEnlaceMapa);
+    btnQuitarMapa.addEventListener('click', alQuitarMapa);
+    btnCancelarMapa.addEventListener('click', cancelarFormularioMapa);
+    mapaIframe.addEventListener('load', alCargarIframeMapa);
+
+    btnAbrirMenu.addEventListener('click', abrirMenu);
+    btnCerrarMenu.addEventListener('click', cerrarMenu);
+    fondoMenu.addEventListener('click', cerrarMenu);
+    btnSalir.addEventListener('click', alSalir);
+    document.addEventListener('keydown', function (evento) {
+      if (evento.key === 'Escape') {
+        cerrarMenu();
+      }
+    });
+
+    prepararMenu();
+    mostrarVista('login');
+    window.__sistemaTerritoriosListo = true;
+  }
+
+  /* ---------- Cambio de vista ---------- */
+
+  function mostrarVista(nombre) {
+    var esLogin = nombre === 'login';
+    vistaLogin.classList.toggle('vista--activa', esLogin);
+    vistaDashboard.classList.toggle('vista--activa', !esLogin);
+    document.title = esLogin ? 'Entrar — Sistema de Territorios' : 'Panel — Sistema de Territorios';
+  }
+
+  /* ---------- Entrar ---------- */
+
+  function alEntrar(evento) {
+    evento.preventDefault();
+    ocultarError();
+
+    var usuario = inputUsuario.value.trim();
+    var clave = inputClave.value;
+
+    if (!usuario || !clave) {
+      mostrarError('Escribe tu usuario y tu contraseña.');
+      return;
+    }
+
+    // Fuera de Apps Script no hay servidor: sirve para ver el diseño.
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      entrarAlPanel(usuario);
+      return;
+    }
+
+    bloquearBoton(true);
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        bloquearBoton(false);
+
+        if (!respuesta || !respuesta.ok) {
+          mostrarError((respuesta && respuesta.mensaje) || 'Usuario o contraseña incorrectos.');
+          inputClave.value = '';
+          inputClave.focus();
+          return;
+        }
+        tokenSesion = respuesta.token || '';
+        entrarAlPanel(respuesta.usuario || usuario);
+      })
+      .withFailureHandler(function (error) {
+        bloquearBoton(false);
+        mostrarError(
+          (error && error.message) ||
+            'No hubo respuesta del servidor. Revisa tu conexión e inténtalo otra vez.'
+        );
+      })
+      .verificarCredenciales(usuario, clave);
+  }
+
+  function entrarAlPanel(usuario) {
+    ocultarError();
+    inputClave.value = '';
+    usuarioActivo.textContent = usuario ? 'Usuario: ' + usuario : '';
+    mostrarSeccion('dashboard');
+    mostrarVista('dashboard');
+    cerrarMenu();
+  }
+
+  function bloquearBoton(bloqueado) {
+    btnEntrar.disabled = bloqueado;
+    btnEntrar.textContent = bloqueado ? 'Entrando…' : 'Entrar';
+  }
+
+  /* ---------- Salir ---------- */
+
+  function alSalir() {
+    tokenSesion = '';
+    usuarioActivo.textContent = '';
+    inputClave.value = '';
+    limpiarResumen();
+    limpiarDashboard();
+    if (window.ModuloPdf) {
+      window.ModuloPdf.limpiar();
+    }
+    cerrarMenu();
+    mostrarVista('login');
+    inputUsuario.focus();
+  }
+
+  /* ---------- Resumen del dashboard ---------- */
+
+  function cargarResumen() {
+    ocultarAvisoResumen();
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      // Sin servidor no hay datos: se deja el guion.
+      return;
+    }
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        if (!respuesta || !respuesta.ok) {
+          limpiarResumen();
+          mostrarAvisoResumen(
+            (respuesta && respuesta.mensaje) || 'No pude leer los datos del dashboard.'
+          );
+          return;
+        }
+        pintarNumero('territorios', respuesta.totalTerritorios);
+        pintarNumero('asignados', respuesta.asignados);
+        pintarNumero('disponibles', respuesta.disponibles);
+        pintarNumero('hermanos', respuesta.totalHermanos);
+      })
+      .withFailureHandler(function (error) {
+        limpiarResumen();
+        mostrarAvisoResumen(
+          (error && error.message) || 'No pude leer los datos del dashboard.'
+        );
+      })
+      .obtenerResumen();
+  }
+
+  function pintarNumero(clave, valor) {
+    var elemento = numeros[clave];
+    if (elemento) {
+      elemento.textContent = Number(valor) || 0;
+    }
+  }
+
+  function limpiarResumen() {
+    Object.keys(numeros).forEach(function (clave) {
+      if (numeros[clave]) {
+        numeros[clave].textContent = '–';
+      }
+    });
+  }
+
+  function mostrarAvisoResumen(texto) {
+    avisoResumen.textContent = texto;
+    avisoResumen.hidden = false;
+  }
+
+  function ocultarAvisoResumen() {
+    avisoResumen.textContent = '';
+    avisoResumen.hidden = true;
+  }
+
+  /* ---------- Dashboard: detalle, estadísticas y gráfico ---------- */
+
+  var DIAS_SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  var COLORES_GRAFICO = [
+    '#1f6feb',
+    '#2a9d8f',
+    '#5b8def',
+    '#00a6a6',
+    '#7c5cff',
+    '#3a86ff',
+    '#10b981',
+    '#f59e0b',
+    '#6366f1',
+    '#0ea5e9'
+  ];
+  var TABLAS_DASHBOARD = ['territorios', 'disponibles', 'asignados', 'hermanos', 'estadisticas'];
+
+  function escaparHtml(valor) {
+    return String(valor == null ? '' : valor)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function normalizarTexto(valor) {
+    var texto = String(valor == null ? '' : valor).trim().toLowerCase();
+    if (texto.normalize) {
+      texto = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    return texto;
+  }
+
+  function esFechaISO(texto) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(texto || ''))) {
+      return false;
+    }
+    var partes = String(texto).split('-');
+    var anio = Number(partes[0]);
+    var mes = Number(partes[1]);
+    var dia = Number(partes[2]);
+    var fecha = new Date(Date.UTC(anio, mes - 1, dia));
+    return (
+      fecha.getUTCFullYear() === anio &&
+      fecha.getUTCMonth() === mes - 1 &&
+      fecha.getUTCDate() === dia
+    );
+  }
+
+  function msFechaISO(texto) {
+    if (!esFechaISO(texto)) {
+      return null;
+    }
+    var partes = String(texto).split('-');
+    return Date.UTC(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
+  }
+
+  function formatearFechaCorta(texto) {
+    if (!esFechaISO(texto)) {
+      return '';
+    }
+    var partes = String(texto).split('-');
+    return partes[2] + '/' + partes[1] + '/' + partes[0];
+  }
+
+  function nombreDiaSemana(texto) {
+    var ms = msFechaISO(texto);
+    if (ms === null) {
+      return '';
+    }
+    return DIAS_SEMANA[new Date(ms).getUTCDay()];
+  }
+
+  function formatearFechaConDia(texto) {
+    if (!esFechaISO(texto)) {
+      return '';
+    }
+    return nombreDiaSemana(texto) + ', ' + formatearFechaCorta(texto);
+  }
+
+  function diasDesdeHasta(isoInicial, isoFinal) {
+    var inicio = msFechaISO(isoInicial);
+    var fin = msFechaISO(isoFinal);
+    if (inicio === null || fin === null) {
+      return null;
+    }
+    return Math.round((fin - inicio) / 86400000);
+  }
+
+  function textoDias(numero) {
+    if (numero == null || !isFinite(numero) || numero < 0) {
+      return '—';
+    }
+    return numero + (numero === 1 ? ' día' : ' días');
+  }
+
+  function hoyISO() {
+    if (dashboardDatos && esFechaISO(dashboardDatos.hoy)) {
+      return dashboardDatos.hoy;
+    }
+    var hoy = new Date();
+    return (
+      hoy.getFullYear() +
+      '-' +
+      ('0' + (hoy.getMonth() + 1)).slice(-2) +
+      '-' +
+      ('0' + hoy.getDate()).slice(-2)
+    );
+  }
+
+  function textoOrdenNumero(valor) {
+    var texto = String(valor == null ? '' : valor).trim();
+    var numero = parseFloat(texto);
+    if (texto !== '' && !isNaN(numero)) {
+      return '0' + ('000000000000' + Math.round(numero * 1000)).slice(-12);
+    }
+    return 'z' + texto.toLowerCase();
+  }
+
+  function insignia(clase, texto) {
+    return '<span class="insignia insignia--' + clase + '">' + escaparHtml(texto) + '</span>';
+  }
+
+  function insigniaEstado(estado) {
+    var texto = String(estado == null ? '' : estado).trim();
+    var normal = normalizarTexto(texto);
+    if (!texto) {
+      return insignia('sin', 'Sin registros');
+    }
+    if (normal === 'disponible') {
+      return insignia('disponible', texto);
+    }
+    if (normal === 'asignado') {
+      return insignia('asignado', texto);
+    }
+    return insignia('sin', texto);
+  }
+
+  function textoTabla(valor) {
+    var texto = valor == null ? '' : String(valor);
+    return escaparHtml(texto || '—');
+  }
+
+  function tablaDataTablesDisponible() {
+    return Boolean(window.jQuery && window.jQuery.fn && window.jQuery.fn.DataTable);
+  }
+
+  function idiomaDataTables() {
+    return {
+      search: 'Buscar:',
+      lengthMenu: 'Mostrar _MENU_ registros',
+      info: 'Mostrando _START_ a _END_ de _TOTAL_ registros',
+      infoEmpty: 'Mostrando 0 a 0 de 0 registros',
+      infoFiltered: '(filtrado de _MAX_ registros en total)',
+      zeroRecords: 'No se encontraron registros.',
+      emptyTable: 'No hay registros para mostrar.',
+      paginate: { first: 'Primera', previous: 'Anterior', next: 'Siguiente', last: 'Última' }
+    };
+  }
+
+  function aplicarTablaDashboard(clave, columnas, filas, opciones) {
+    opciones = opciones || {};
+    var elemento = document.getElementById('tabla-dashboard-' + clave);
+    if (!elemento) {
+      return;
+    }
+
+    if (tablaDataTablesDisponible()) {
+      var $ = window.jQuery;
+      if (!tablasDashboard[clave]) {
+        tablasDashboard[clave] = $(elemento).DataTable({
+          data: filas,
+          columns: columnas,
+          language: idiomaDataTables(),
+          autoWidth: false,
+          responsive: Boolean($.fn.dataTable.Responsive),
+          pageLength: 10,
+          lengthMenu: [10, 25, 50, 100],
+          order: opciones.order || [],
+          columnDefs: opciones.columnDefs || []
+        });
+      } else {
+        tablasDashboard[clave].clear();
+        tablasDashboard[clave].rows.add(filas);
+        tablasDashboard[clave].search('');
+        tablasDashboard[clave].draw();
+      }
+      return;
+    }
+
+    pintarTablaSimple(elemento, columnas, filas);
+  }
+
+  function pintarTablaSimple(elemento, columnas, filas) {
+    var cuerpo = elemento.querySelector('tbody');
+    if (!cuerpo) {
+      return;
+    }
+    cuerpo.innerHTML = '';
+    if (!filas.length) {
+      var vacia = document.createElement('tr');
+      var celdaVacia = document.createElement('td');
+      celdaVacia.colSpan = columnas.length;
+      celdaVacia.textContent = 'No hay registros para mostrar.';
+      vacia.appendChild(celdaVacia);
+      cuerpo.appendChild(vacia);
+      return;
+    }
+    filas.forEach(function (fila) {
+      var tr = document.createElement('tr');
+      columnas.forEach(function (columna) {
+        var td = document.createElement('td');
+        var valor = fila[columna.data];
+        td.innerHTML = columna.render
+          ? columna.render(valor, 'display', fila)
+          : escaparHtml(valor);
+        tr.appendChild(td);
+      });
+      cuerpo.appendChild(tr);
+    });
+  }
+
+  function ajustarTablaDashboard(clave) {
+    var tabla = tablasDashboard[clave];
+    if (!tabla) {
+      return;
+    }
+    try {
+      tabla.columns.adjust();
+      if (tabla.responsive && tabla.responsive.recalc) {
+        tabla.responsive.recalc();
+      }
+    } catch (error) {
+      // Sin ajuste: la tabla igual se ve.
+    }
+  }
+
+  function compararNumeroTerritorio(a, b) {
+    var numeroA = parseFloat(a.numero);
+    var numeroB = parseFloat(b.numero);
+    if (!isNaN(numeroA) && !isNaN(numeroB) && numeroA !== numeroB) {
+      return numeroA - numeroB;
+    }
+    return String(a.numero || '').localeCompare(String(b.numero || ''));
+  }
+
+  function columnaNumero() {
+    return {
+      data: 'numero',
+      render: function (valor, tipo) {
+        if (tipo === 'display') {
+          return textoTabla(valor);
+        }
+        return textoOrdenNumero(valor);
+      }
+    };
+  }
+
+  function columnaNombre(campo) {
+    return {
+      data: campo,
+      render: function (valor) {
+        return textoTabla(valor);
+      }
+    };
+  }
+
+  function columnaFecha(campo, textoVacio) {
+    return {
+      data: campo,
+      render: function (valor, tipo) {
+        var fecha = esFechaISO(valor) ? valor : '';
+        if (tipo === 'display') {
+          return escaparHtml(formatearFechaCorta(fecha) || textoVacio || '—');
+        }
+        return fecha;
+      }
+    };
+  }
+
+  function columnaDia(campo) {
+    return {
+      data: campo,
+      render: function (valor, tipo) {
+        var dia = esFechaISO(valor) ? nombreDiaSemana(valor) : '';
+        if (tipo === 'display') {
+          return escaparHtml(dia || '—');
+        }
+        return dia;
+      }
+    };
+  }
+
+  function columnaDias(campoOrden, campoTexto) {
+    return {
+      data: campoOrden,
+      render: function (valor, tipo, fila) {
+        if (tipo === 'display') {
+          return escaparHtml(fila[campoTexto] || textoDias(valor));
+        }
+        return Number(valor) || 0;
+      }
+    };
+  }
+
+  function ultimaCompletadaPorTerritorio() {
+    var mapa = {};
+    var asignaciones = (dashboardDatos && dashboardDatos.asignaciones) || [];
+    asignaciones.forEach(function (asignacion) {
+      if (!esFechaISO(asignacion.fechaCompletado)) {
+        return;
+      }
+      var clave = normalizarTexto(asignacion.territorioId);
+      if (!clave) {
+        return;
+      }
+      if (!mapa[clave] || asignacion.fechaCompletado > mapa[clave]) {
+        mapa[clave] = asignacion.fechaCompletado;
+      }
+    });
+    return mapa;
+  }
+
+  function pintarTerritoriosDashboard(datos) {
+    var ultimas = ultimaCompletadaPorTerritorio();
+    var filas = (datos.territorios || []).map(function (territorio) {
+      return {
+        numero: territorio.numero,
+        nombre: territorio.nombre,
+        estado: territorio.estado,
+        _ultimaFecha: ultimas[normalizarTexto(territorio.id)] || ''
+      };
+    });
+    filas.sort(compararNumeroTerritorio);
+
+    var columnas = [
+      columnaNumero(),
+      columnaNombre('nombre'),
+      {
+        data: 'estado',
+        render: function (valor, tipo) {
+          return tipo === 'display' ? insigniaEstado(valor) : String(valor || '');
+        }
+      },
+      columnaFecha('_ultimaFecha', 'Sin registros'),
+      columnaDia('_ultimaFecha')
+    ];
+
+    aplicarTablaDashboard('territorios', columnas, filas, {
+      order: [[0, 'asc']],
+      columnDefs: [
+        { targets: 0, type: 'string' },
+        { targets: 3, type: 'string' },
+        { targets: 4, type: 'string' }
+      ]
+    });
+  }
+
+  function pintarDisponiblesDashboard(datos) {
+    var ultimas = ultimaCompletadaPorTerritorio();
+    var hoy = hoyISO();
+    var filas = [];
+
+    (datos.territorios || []).forEach(function (territorio) {
+      if (normalizarTexto(territorio.estado) !== 'disponible') {
+        return;
+      }
+      var ultima = ultimas[normalizarTexto(territorio.id)] || '';
+      var dias = null;
+      if (ultima) {
+        dias = diasDesdeHasta(ultima, hoy);
+        if (dias !== null && dias < 0) {
+          dias = 0;
+        }
+      }
+      filas.push({
+        numero: territorio.numero,
+        nombre: territorio.nombre,
+        _ultimaFecha: ultima,
+        _diasOrden: dias === null ? 999999999 : dias,
+        _diasTexto: dias === null ? 'Nunca completado' : textoDias(dias)
+      });
+    });
+
+    filas.sort(function (a, b) {
+      if (b._diasOrden !== a._diasOrden) {
+        return b._diasOrden - a._diasOrden;
+      }
+      return compararNumeroTerritorio(a, b);
+    });
+
+    var columnas = [
+      columnaNumero(),
+      columnaNombre('nombre'),
+      columnaFecha('_ultimaFecha', 'Nunca completado'),
+      columnaDia('_ultimaFecha'),
+      columnaDias('_diasOrden', '_diasTexto')
+    ];
+
+    aplicarTablaDashboard('disponibles', columnas, filas, {
+      order: [[4, 'desc']],
+      columnDefs: [
+        { targets: 0, type: 'string' },
+        { targets: 2, type: 'string' },
+        { targets: 3, type: 'string' },
+        { targets: 4, type: 'num' }
+      ]
+    });
+  }
+
+  function pintarAsignadosDashboard(datos) {
+    var territoriosPorId = {};
+    (datos.territorios || []).forEach(function (territorio) {
+      territoriosPorId[normalizarTexto(territorio.id)] = territorio;
+    });
+    var hermanosPorId = {};
+    (datos.hermanos || []).forEach(function (hermano) {
+      hermanosPorId[normalizarTexto(hermano.id)] = hermano;
+    });
+
+    var hoy = hoyISO();
+    var filas = [];
+
+    (datos.asignaciones || []).forEach(function (asignacion) {
+      if (asignacion.completada) {
+        return; // Solo activas: FechaCompletado vacía.
+      }
+      var territorio = territoriosPorId[normalizarTexto(asignacion.territorioId)];
+      var hermano = hermanosPorId[normalizarTexto(asignacion.hermanoId)];
+      var dias = esFechaISO(asignacion.fechaAsignacion)
+        ? diasDesdeHasta(asignacion.fechaAsignacion, hoy)
+        : null;
+      if (dias !== null && dias < 0) {
+        dias = 0;
+      }
+      filas.push({
+        numero: territorio ? territorio.numero : '',
+        nombreTerritorio: territorio ? territorio.nombre : '',
+        hermano: hermano ? hermano.nombre : '',
+        _fechaAsignacion: esFechaISO(asignacion.fechaAsignacion) ? asignacion.fechaAsignacion : '',
+        _diasOrden: dias === null ? 0 : dias,
+        _diasTexto: dias === null ? '—' : textoDias(dias)
+      });
+    });
+
+    filas.sort(function (a, b) {
+      if (b._diasOrden !== a._diasOrden) {
+        return b._diasOrden - a._diasOrden;
+      }
+      if (a._fechaAsignacion !== b._fechaAsignacion) {
+        return a._fechaAsignacion < b._fechaAsignacion ? -1 : 1;
+      }
+      return compararNumeroTerritorio(a, b);
+    });
+
+    var columnas = [
+      columnaNumero(),
+      columnaNombre('nombreTerritorio'),
+      columnaNombre('hermano'),
+      columnaFecha('_fechaAsignacion', '—'),
+      columnaDia('_fechaAsignacion'),
+      columnaDias('_diasOrden', '_diasTexto')
+    ];
+
+    aplicarTablaDashboard('asignados', columnas, filas, {
+      order: [[5, 'desc']],
+      columnDefs: [
+        { targets: 0, type: 'string' },
+        { targets: 3, type: 'string' },
+        { targets: 4, type: 'string' },
+        { targets: 5, type: 'num' }
+      ]
+    });
+  }
+
+  function pintarHermanosDashboard(datos) {
+    var filas = (datos.hermanos || []).map(function (hermano) {
+      return {
+        id: hermano.id,
+        nombre: hermano.nombre,
+        activo: Boolean(hermano.activo)
+      };
+    });
+
+    filas.sort(function (a, b) {
+      var numeroA = parseFloat(a.id);
+      var numeroB = parseFloat(b.id);
+      if (!isNaN(numeroA) && !isNaN(numeroB) && numeroA !== numeroB) {
+        return numeroA - numeroB;
+      }
+      return String(a.id || '').localeCompare(String(b.id || ''));
+    });
+
+    var columnas = [
+      {
+        data: 'id',
+        render: function (valor, tipo) {
+          if (tipo === 'display') {
+            return textoTabla(valor);
+          }
+          return textoOrdenNumero(valor);
+        }
+      },
+      columnaNombre('nombre'),
+      {
+        data: 'activo',
+        render: function (valor, tipo) {
+          if (tipo === 'display') {
+            return valor ? insignia('activo', 'Activo') : insignia('inactivo', 'Inactivo');
+          }
+          return valor ? 'Activo' : 'Inactivo';
+        }
+      }
+    ];
+
+    aplicarTablaDashboard('hermanos', columnas, filas, {
+      order: [[0, 'asc']],
+      columnDefs: [
+        { targets: 0, type: 'string' },
+        { targets: 2, type: 'string' }
+      ]
+    });
+  }
+
+  function pintarOpcionesAnio(datos) {
+    if (!estadisticaAnio) {
+      return;
+    }
+    var actual = estadisticaAnio.value;
+    var anios = {};
+    (datos.asignaciones || []).forEach(function (asignacion) {
+      if (asignacion.anioServicio) {
+        anios[asignacion.anioServicio] = true;
+      }
+    });
+    var lista = Object.keys(anios).sort();
+
+    estadisticaAnio.innerHTML = '';
+    var todos = document.createElement('option');
+    todos.value = '';
+    todos.textContent = 'Todos los años';
+    estadisticaAnio.appendChild(todos);
+
+    lista.forEach(function (anio) {
+      var opcion = document.createElement('option');
+      opcion.value = anio;
+      opcion.textContent = anio;
+      estadisticaAnio.appendChild(opcion);
+    });
+
+    estadisticaAnio.value = lista.indexOf(actual) !== -1 ? actual : '';
+  }
+
+  function calcularEstadisticas() {
+    var datos = dashboardDatos || { territorios: [], asignaciones: [], hoy: '' };
+    var anio = estadisticaAnio ? estadisticaAnio.value : '';
+    var desde = estadisticaDesde ? estadisticaDesde.value : '';
+    var hasta = estadisticaHasta ? estadisticaHasta.value : '';
+
+    var completadasPorTerritorio = {};
+    var total = 0;
+
+    (datos.asignaciones || []).forEach(function (asignacion) {
+      if (!esFechaISO(asignacion.fechaCompletado)) {
+        return; // Solo finalizaciones con fecha válida.
+      }
+      if (anio && String(asignacion.anioServicio || '') !== anio) {
+        return;
+      }
+      if (desde && asignacion.fechaCompletado < desde) {
+        return;
+      }
+      if (hasta && asignacion.fechaCompletado > hasta) {
+        return;
+      }
+
+      var clave = normalizarTexto(asignacion.territorioId);
+      var registro = completadasPorTerritorio[clave];
+      if (!registro) {
+        registro = { veces: 0, ultima: '' };
+        completadasPorTerritorio[clave] = registro;
+      }
+      registro.veces++;
+      if (!registro.ultima || asignacion.fechaCompletado > registro.ultima) {
+        registro.ultima = asignacion.fechaCompletado;
+      }
+      total++;
+    });
+
+    var hoy = hoyISO();
+    var filas = (datos.territorios || []).map(function (territorio) {
+      var registro = completadasPorTerritorio[normalizarTexto(territorio.id)] || {
+        veces: 0,
+        ultima: ''
+      };
+      var ultima = registro.ultima;
+      var dias = ultima ? diasDesdeHasta(ultima, hoy) : null;
+      if (dias !== null && dias < 0) {
+        dias = 0;
+      }
+      return {
+        numero: territorio.numero,
+        nombre: territorio.nombre,
+        veces: registro.veces,
+        _ultimaFecha: ultima,
+        _diasOrden: dias === null ? -1 : dias,
+        _diasTexto: dias === null ? '—' : textoDias(dias)
+      };
+    });
+
+    filas.sort(function (a, b) {
+      if (b.veces !== a.veces) {
+        return b.veces - a.veces;
+      }
+      return compararNumeroTerritorio(a, b);
+    });
+
+    return { filas: filas, total: total };
+  }
+
+  function actualizarEstadisticas() {
+    if (!estadisticaDesde || !estadisticaHasta || !totalCompletados || !avisoEstadisticas || !estadisticaAnio) {
+      return;
+    }
+
+    var desde = estadisticaDesde.value;
+    var hasta = estadisticaHasta.value;
+    if (desde && hasta && desde > hasta) {
+      avisoEstadisticas.textContent =
+        'La fecha «desde» no puede ser posterior a la fecha «hasta».';
+      avisoEstadisticas.hidden = false;
+      return;
+    }
+    avisoEstadisticas.textContent = '';
+    avisoEstadisticas.hidden = true;
+
+    var resultado = calcularEstadisticas();
+    totalCompletados.textContent = resultado.total;
+
+    var columnas = [
+      columnaNumero(),
+      columnaNombre('nombre'),
+      {
+        data: 'veces',
+        render: function (valor, tipo) {
+          if (tipo === 'display') {
+            return escaparHtml(String(Number(valor) || 0));
+          }
+          return Number(valor) || 0;
+        }
+      },
+      columnaFecha('_ultimaFecha', 'Sin registros'),
+      columnaDia('_ultimaFecha'),
+      columnaDias('_diasOrden', '_diasTexto')
+    ];
+
+    aplicarTablaDashboard('estadisticas', columnas, resultado.filas, {
+      order: [[2, 'desc'], [0, 'asc']],
+      columnDefs: [
+        { targets: 0, type: 'string' },
+        { targets: 2, type: 'num' },
+        { targets: 3, type: 'string' },
+        { targets: 4, type: 'string' },
+        { targets: 5, type: 'num' }
+      ]
+    });
+
+    pintarGrafico(resultado.filas);
+  }
+
+  function pintarGrafico(filas) {
+    if (!marcoGrafico || !avisoGrafico) {
+      return;
+    }
+
+    if (graficoTerritorios) {
+      graficoTerritorios.destroy();
+      graficoTerritorios = null;
+    }
+
+    var conDatos = filas
+      .filter(function (fila) {
+        return fila.veces > 0;
+      })
+      .slice(0, 10);
+
+    if (!conDatos.length) {
+      marcoGrafico.hidden = true;
+      avisoGrafico.textContent = 'Todavía no hay territorios completados en este periodo.';
+      avisoGrafico.hidden = false;
+      return;
+    }
+
+    if (typeof Chart === 'undefined') {
+      marcoGrafico.hidden = true;
+      avisoGrafico.textContent = 'No se pudo cargar el gráfico. Revisa tu conexión a internet.';
+      avisoGrafico.hidden = false;
+      return;
+    }
+
+    var canvas = document.getElementById('grafico-territorios');
+    if (!canvas || !canvas.getContext) {
+      return;
+    }
+
+    avisoGrafico.hidden = true;
+    avisoGrafico.textContent = '';
+    marcoGrafico.hidden = false;
+
+    var etiquetasCompletas = [];
+    var etiquetas = [];
+    var valores = [];
+    conDatos.forEach(function (fila) {
+      var prefijo = fila.numero ? 'N.º ' + fila.numero + ' — ' : '';
+      var completa = prefijo + (fila.nombre || 'Sin nombre');
+      etiquetasCompletas.push(completa);
+      etiquetas.push(completa.length > 22 ? completa.slice(0, 21) + '…' : completa);
+      valores.push(fila.veces);
+    });
+
+    graficoTerritorios = new Chart(canvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: etiquetas,
+        datasets: [
+          {
+            label: 'Veces completado',
+            data: valores,
+            backgroundColor: COLORES_GRAFICO,
+            borderRadius: 6,
+            maxBarThickness: 46
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: { beginAtZero: true, ticks: { precision: 0 } },
+          x: { ticks: { autoSkip: false, maxRotation: 60, minRotation: 0 } }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: function (items) {
+                var indice = items.length ? items[0].dataIndex : 0;
+                return etiquetasCompletas[indice] || '';
+              },
+              label: function (contexto) {
+                return 'Completados: ' + contexto.parsed.y;
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function pintarDashboard() {
+    var datos = dashboardDatos || { territorios: [], hermanos: [], asignaciones: [], hoy: '' };
+    pintarTerritoriosDashboard(datos);
+    pintarDisponiblesDashboard(datos);
+    pintarAsignadosDashboard(datos);
+    pintarHermanosDashboard(datos);
+    pintarOpcionesAnio(datos);
+    actualizarEstadisticas();
+  }
+
+  function mostrarEstadoDashboard(texto) {
+    if (!textoEstadoDashboard) {
+      return;
+    }
+    textoEstadoDashboard.textContent = texto || '';
+    textoEstadoDashboard.hidden = !texto;
+  }
+
+  function bloquearActualizarDashboard(bloqueado) {
+    if (!btnActualizarDashboard) {
+      return;
+    }
+    btnActualizarDashboard.disabled = bloqueado;
+    btnActualizarDashboard.textContent = bloqueado ? 'Actualizando…' : 'Actualizar';
+  }
+
+  function cargarDashboard(manual) {
+    if (cargandoDashboard) {
+      return;
+    }
+    ocultarAvisoResumen();
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      mostrarEstadoDashboard('Sin conexión con el servidor.');
+      return;
+    }
+
+    cargandoDashboard = true;
+    bloquearActualizarDashboard(true);
+    mostrarEstadoDashboard(manual ? 'Actualizando datos…' : 'Cargando datos…');
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        cargandoDashboard = false;
+        bloquearActualizarDashboard(false);
+
+        if (!respuesta || !respuesta.ok) {
+          limpiarResumen();
+          mostrarEstadoDashboard('');
+          mostrarAvisoResumen(
+            (respuesta && respuesta.mensaje) || 'No pude leer los datos del dashboard.'
+          );
+          return;
+        }
+
+        dashboardDatos = {
+          hoy: respuesta.hoy || '',
+          territorios: respuesta.territorios || [],
+          hermanos: respuesta.hermanos || [],
+          asignaciones: respuesta.asignaciones || []
+        };
+
+        pintarNumero(
+          'territorios',
+          respuesta.totalTerritorios != null
+            ? respuesta.totalTerritorios
+            : dashboardDatos.territorios.length
+        );
+        pintarNumero('asignados', respuesta.asignados);
+        pintarNumero('disponibles', respuesta.disponibles);
+        pintarNumero(
+          'hermanos',
+          respuesta.totalHermanos != null
+            ? respuesta.totalHermanos
+            : dashboardDatos.hermanos.length
+        );
+
+        pintarDashboard();
+        mostrarEstadoDashboard(manual ? 'Datos actualizados.' : '');
+      })
+      .withFailureHandler(function (error) {
+        cargandoDashboard = false;
+        bloquearActualizarDashboard(false);
+        limpiarResumen();
+        mostrarEstadoDashboard('');
+        mostrarAvisoResumen(
+          (error && error.message) || 'No pude leer los datos del dashboard.'
+        );
+      })
+      .obtenerDatosDashboard({ token: tokenSesion });
+  }
+
+  function limpiarDashboard() {
+    dashboardDatos = null;
+    panelDashboardActivo = '';
+    actualizarPanelesDashboard();
+
+    TABLAS_DASHBOARD.forEach(function (clave) {
+      var tabla = tablasDashboard[clave];
+      if (tabla) {
+        try {
+          tabla.clear().draw();
+        } catch (error) {
+          // La tabla se vuelve a llenar al cargar los datos.
+        }
+      } else {
+        var elemento = document.getElementById('tabla-dashboard-' + clave);
+        var cuerpo = elemento ? elemento.querySelector('tbody') : null;
+        if (cuerpo) {
+          cuerpo.innerHTML = '';
+        }
+      }
+    });
+
+    if (graficoTerritorios) {
+      graficoTerritorios.destroy();
+      graficoTerritorios = null;
+    }
+    if (totalCompletados) {
+      totalCompletados.textContent = '–';
+    }
+    if (estadisticaAnio) {
+      estadisticaAnio.innerHTML = '';
+      var todos = document.createElement('option');
+      todos.value = '';
+      todos.textContent = 'Todos los años';
+      estadisticaAnio.appendChild(todos);
+    }
+    if (estadisticaDesde) {
+      estadisticaDesde.value = '';
+    }
+    if (estadisticaHasta) {
+      estadisticaHasta.value = '';
+    }
+    if (avisoEstadisticas) {
+      avisoEstadisticas.textContent = '';
+      avisoEstadisticas.hidden = true;
+    }
+    if (avisoGrafico) {
+      avisoGrafico.textContent = '';
+      avisoGrafico.hidden = true;
+    }
+    if (marcoGrafico) {
+      marcoGrafico.hidden = true;
+    }
+    mostrarEstadoDashboard('');
+  }
+
+  function alternarPanelDashboard(nombre) {
+    if (!nombre) {
+      return;
+    }
+    panelDashboardActivo = panelDashboardActivo === nombre ? '' : nombre;
+    actualizarPanelesDashboard();
+    if (panelDashboardActivo) {
+      var clave = panelDashboardActivo;
+      setTimeout(function () {
+        ajustarTablaDashboard(clave);
+      }, 0);
+    }
+  }
+
+  function cerrarPanelesDashboard() {
+    panelDashboardActivo = '';
+    actualizarPanelesDashboard();
+  }
+
+  function actualizarPanelesDashboard() {
+    tarjetasDashboard.forEach(function (tarjeta) {
+      var activo = tarjeta.getAttribute('data-panel') === panelDashboardActivo;
+      tarjeta.classList.toggle('tarjeta--activa', activo);
+      tarjeta.setAttribute('aria-expanded', activo ? 'true' : 'false');
+    });
+    panelesDashboard.forEach(function (panel) {
+      panel.hidden = panel.getAttribute('data-panel') !== panelDashboardActivo;
+    });
+  }
+
+  /* ---------- Menú lateral ---------- */
+
+  function abrirMenu() {
+    menuLateral.classList.add('menu-lateral--abierto');
+    fondoMenu.hidden = false;
+    btnAbrirMenu.setAttribute('aria-expanded', 'true');
+  }
+
+  function cerrarMenu() {
+    menuLateral.classList.remove('menu-lateral--abierto');
+    fondoMenu.hidden = true;
+    btnAbrirMenu.setAttribute('aria-expanded', 'false');
+  }
+
+  function prepararMenu() {
+    var enlaces = document.querySelectorAll('.menu-lateral__enlace');
+
+    Array.prototype.forEach.call(enlaces, function (enlace) {
+      enlace.addEventListener('click', function (evento) {
+        evento.preventDefault();
+        mostrarSeccion(enlace.getAttribute('data-pantalla'));
+        cerrarMenu();
+      });
+    });
+  }
+
+  function mostrarSeccion(nombre) {
+    if (!SECCIONES[nombre]) {
+      nombre = 'dashboard';
+    }
+
+    var enlaces = document.querySelectorAll('.menu-lateral__enlace');
+    var pantallas = document.querySelectorAll('.pantalla');
+
+    Array.prototype.forEach.call(enlaces, function (enlace) {
+      enlace.classList.toggle(
+        'menu-lateral__enlace--activo',
+        enlace.getAttribute('data-pantalla') === nombre
+      );
+    });
+
+    Array.prototype.forEach.call(pantallas, function (pantalla) {
+      pantalla.classList.toggle('pantalla--activa', pantalla.id === 'pantalla-' + nombre);
+    });
+
+    tituloPantalla.textContent = SECCIONES[nombre];
+
+    if (nombre === 'dashboard') {
+      cargarDashboard(false);
+    }
+
+    if (nombre === 'territorios') {
+      cargarTerritorios();
+      reiniciarVisor();
+      cargarMapaGeneralTerritorios();
+    }
+
+    if (nombre === 'asignaciones') {
+      cargarAsignacion(false);
+      cargarAsignacionesActivas();
+    }
+
+    if (nombre === 'historial') {
+      cargarHistorial();
+    }
+
+    if (nombre === 'hermanos') {
+      cancelarFormularioHermano();
+      ocultarEstadoHermanos();
+      ocultarAvisoHermanos();
+      cargarHermanos();
+    }
+
+    if (nombre === 'mapa') {
+      cargarMapaGeneral();
+    }
+
+    if (nombre === 'pdf' && window.ModuloPdf) {
+      window.ModuloPdf.activar();
+    }
+  }
+
+  /* ---------- Mapa general (Google My Maps) ---------- */
+
+  function cargarMapaGeneral() {
+    ocultarAvisoMapa();
+    ocultarEstadoMapa();
+    mapaActual = null;
+    mostrarSoloEstadoMapa('cargando');
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      mostrarSoloEstadoMapa('nada');
+      mostrarAvisoMapa('Sin conexión con el servidor no se puede cargar el mapa general.');
+      return;
+    }
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        if (!respuesta || !respuesta.ok) {
+          mostrarSoloEstadoMapa('nada');
+          mostrarAvisoMapa((respuesta && respuesta.mensaje) || 'No pude leer el mapa general.');
+          return;
+        }
+        pintarMapaGeneral(respuesta, '');
+      })
+      .withFailureHandler(function (error) {
+        mostrarSoloEstadoMapa('nada');
+        mostrarAvisoMapa((error && error.message) || 'No pude leer el mapa general.');
+      })
+      .obtenerMapaGeneral();
+  }
+
+  /**
+   * Muestra el mapa según la respuesta del servidor.
+   * respuesta = { configurado, url, urlEmbed, puedeIncrustar, mensaje }
+   */
+  function pintarMapaGeneral(respuesta, textoEstado) {
+    ocultarAvisoMapa();
+    ocultarMensajeMapa();
+
+    if (!respuesta || !respuesta.configurado) {
+      mapaActual = null;
+      mostrarSoloEstadoMapa('vacio');
+      prepararFormularioMapa(false);
+      mostrarEstadoMapa(textoEstado, true);
+      return;
+    }
+
+    mapaActual = respuesta;
+    mostrarSoloEstadoMapa('config');
+
+    var url = respuesta.url || '';
+    if (url) {
+      btnAbrirMyMaps.href = url;
+      btnAbrirMyMaps.hidden = false;
+    } else {
+      btnAbrirMyMaps.removeAttribute('href');
+      btnAbrirMyMaps.hidden = true;
+    }
+    btnEditarMapa.hidden = false;
+    btnQuitarMapa.hidden = false;
+
+    if (respuesta.puedeIncrustar && respuesta.urlEmbed) {
+      mostrarNoIncrustableMapa('');
+      mostrarIframeMapa(respuesta.urlEmbed);
+    } else {
+      detenerIframeMapa();
+      mostrarNoIncrustableMapa(
+        respuesta.mensaje ||
+          'El mapa no permite incrustación. Ábrelo directamente en Google My Maps.'
+      );
+    }
+
+    mostrarEstadoMapa(textoEstado, true);
+  }
+
+  /**
+   * Deja visible solo un estado de la pantalla Mapa.
+   * estado = 'cargando' | 'vacio' | 'config' | 'formulario' | 'nada'
+   */
+  function mostrarSoloEstadoMapa(estado) {
+    textoMapaCargando.hidden = estado !== 'cargando';
+    textoMapaVacio.hidden = estado !== 'vacio';
+    bloqueMapa.hidden = estado !== 'config';
+    formMapa.hidden = estado !== 'formulario' && estado !== 'vacio';
+
+    if (estado !== 'config') {
+      detenerIframeMapa();
+    }
+  }
+
+  function prepararFormularioMapa(esEdicion) {
+    mapaEnlace.value = esEdicion && mapaActual ? mapaActual.url || '' : '';
+    tituloFormMapa.textContent = esEdicion
+      ? 'Editar enlace del mapa general'
+      : 'Agregar mapa general';
+    btnCancelarMapa.hidden = !esEdicion;
+    btnGuardarMapa.disabled = false;
+    btnGuardarMapa.textContent = 'Guardar';
+    ocultarMensajeMapa();
+  }
+
+  function editarEnlaceMapa() {
+    if (!mapaActual) {
+      return;
+    }
+    ocultarAvisoMapa();
+    ocultarEstadoMapa();
+    mostrarSoloEstadoMapa('formulario');
+    prepararFormularioMapa(true);
+    mapaEnlace.focus();
+  }
+
+  function cancelarFormularioMapa() {
+    ocultarMensajeMapa();
+    if (mapaActual) {
+      pintarMapaGeneral(mapaActual, '');
+      return;
+    }
+    mostrarSoloEstadoMapa('vacio');
+    prepararFormularioMapa(false);
+  }
+
+  function alGuardarMapa(evento) {
+    evento.preventDefault();
+    ocultarMensajeMapa();
+
+    var enlace = mapaEnlace.value.trim();
+    var revision = validarEnlaceMyMapsCliente(enlace);
+    if (!revision.ok) {
+      mostrarMensajeMapa(revision.mensaje, false);
+      mapaEnlace.focus();
+      return;
+    }
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      mostrarMensajeMapa('Sin conexión con el servidor no se puede guardar.', false);
+      return;
+    }
+
+    btnGuardarMapa.disabled = true;
+    btnGuardarMapa.textContent = 'Guardando…';
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        btnGuardarMapa.disabled = false;
+        btnGuardarMapa.textContent = 'Guardar';
+
+        if (!respuesta || !respuesta.ok) {
+          mostrarMensajeMapa(
+            (respuesta && respuesta.mensaje) || 'No se pudo guardar el mapa general.',
+            false
+          );
+          return;
+        }
+
+        pintarMapaGeneral(
+          {
+            configurado: true,
+            url: respuesta.url,
+            urlEmbed: respuesta.urlEmbed,
+            puedeIncrustar: respuesta.puedeIncrustar,
+            mensaje: respuesta.avisoIncrustacion || ''
+          },
+          respuesta.mensaje || 'Mapa general guardado.'
+        );
+      })
+      .withFailureHandler(function (error) {
+        btnGuardarMapa.disabled = false;
+        btnGuardarMapa.textContent = 'Guardar';
+        mostrarMensajeMapa(
+          (error && error.message) || 'No se pudo guardar el mapa general.',
+          false
+        );
+      })
+      .guardarMapaGeneral({ enlace: enlace, token: tokenSesion });
+  }
+
+  function alQuitarMapa() {
+    if (!mapaActual) {
+      return;
+    }
+    if (!window.confirm('¿Estás seguro de quitar el mapa general?')) {
+      return;
+    }
+    ocultarAvisoMapa();
+    ocultarEstadoMapa();
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      mostrarAvisoMapa('Sin conexión con el servidor no se puede quitar el mapa general.');
+      return;
+    }
+
+    btnQuitarMapa.disabled = true;
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        btnQuitarMapa.disabled = false;
+
+        if (!respuesta || !respuesta.ok) {
+          mostrarAvisoMapa(
+            (respuesta && respuesta.mensaje) || 'No se pudo quitar el mapa general.'
+          );
+          return;
+        }
+
+        mapaActual = null;
+        mostrarSoloEstadoMapa('vacio');
+        prepararFormularioMapa(false);
+        mostrarEstadoMapa(respuesta.mensaje || 'Mapa general quitado.', true);
+      })
+      .withFailureHandler(function (error) {
+        btnQuitarMapa.disabled = false;
+        mostrarAvisoMapa((error && error.message) || 'No se pudo quitar el mapa general.');
+      })
+      .quitarMapaGeneral({ token: tokenSesion });
+  }
+
+  /* ----- Iframe de Google My Maps ----- */
+
+  function mostrarIframeMapa(urlEmbed) {
+    cancelarTemporizadorMapa();
+    mapaMarcoCargado = false;
+    mapaIframe.hidden = true;
+    mapaMarco.hidden = false;
+    mapaIframe.src = urlEmbed;
+    mapaIframe.hidden = false;
+
+    temporizadorMapa = window.setTimeout(function () {
+      temporizadorMapa = null;
+      if (!mapaMarcoCargado) {
+        detenerIframeMapa();
+        mostrarNoIncrustableMapa(
+          'El mapa no permite incrustación o tardó demasiado en cargar. Ábrelo directamente en Google My Maps.'
+        );
+      }
+    }, TIEMPO_ESPERA_MAPA);
+  }
+
+  function alCargarIframeMapa() {
+    var src = mapaIframe.getAttribute('src') || '';
+    if (!src || src === 'about:blank') {
+      return;
+    }
+    mapaMarcoCargado = true;
+    cancelarTemporizadorMapa();
+  }
+
+  function cancelarTemporizadorMapa() {
+    if (temporizadorMapa) {
+      window.clearTimeout(temporizadorMapa);
+      temporizadorMapa = null;
+    }
+  }
+
+  function detenerIframeMapa() {
+    cancelarTemporizadorMapa();
+    mapaMarcoCargado = false;
+    mapaIframe.hidden = true;
+    mapaMarco.hidden = true;
+    var src = mapaIframe.getAttribute('src') || '';
+    if (src && src !== 'about:blank') {
+      mapaIframe.src = 'about:blank';
+    }
+  }
+
+  /* ----- Validación del enlace (igual que en el servidor) ----- */
+
+  function validarEnlaceMyMapsCliente(texto) {
+    var original = String(texto == null ? '' : texto).trim();
+    if (!original) {
+      return { ok: false, mensaje: 'Pega el enlace del mapa general.' };
+    }
+    if (original.length > 2000) {
+      return { ok: false, mensaje: 'El enlace es demasiado largo.' };
+    }
+
+    var limpio = original;
+    if (/<iframe/i.test(limpio)) {
+      var etiqueta = limpio.match(/<iframe[^>]*>/i);
+      var src = etiqueta && etiqueta[0].match(/src\s*=\s*["']([^"']+)["']/i);
+      if (!src) {
+        return { ok: false, mensaje: 'El código HTML no tiene un enlace (src) de mapa.' };
+      }
+      limpio = src[1].replace(/&amp;/g, '&');
+    }
+
+    limpio = limpio.replace(/&amp;/g, '&').trim();
+
+    if (/<[^>]*>/.test(limpio)) {
+      return { ok: false, mensaje: 'Pega solo el enlace del mapa, sin etiquetas HTML.' };
+    }
+    if (/\s/.test(limpio)) {
+      return { ok: false, mensaje: 'El enlace no debe tener espacios.' };
+    }
+    if (!/^https?:\/\//i.test(limpio)) {
+      return { ok: false, mensaje: 'El enlace debe empezar con https://.' };
+    }
+
+    var partes = limpio.match(/^https?:\/\/([^\/?#]+)(\/[^?#]*)?(?:\?([^#]*))?/i);
+    if (!partes) {
+      return { ok: false, mensaje: 'El enlace no es válido.' };
+    }
+
+    var host = String(partes[1] || '').toLowerCase();
+    var ruta = String(partes[2] || '').toLowerCase();
+    var consulta = String(partes[3] || '');
+
+    if (/(^|\.)drive\.google\.com$/.test(host)) {
+      return {
+        ok: false,
+        mensaje:
+          'Ese enlace es de Google Drive y no sirve para incrustar. En Google My Maps pulsa «Compartir» y copia el enlace del mapa.'
+      };
+    }
+    if (!/^(www\.|maps\.)?google\.[a-z]{2,}(\.[a-z]{2,})?$/i.test(host)) {
+      return {
+        ok: false,
+        mensaje: 'El enlace debe pertenecer a Google My Maps (google.com/maps/d/...).'
+      };
+    }
+    if (!/^\/maps\/d\/(?:(?:u\/\d+)\/)?(?:viewer|edit|embed)?\/?$/i.test(ruta)) {
+      return {
+        ok: false,
+        mensaje:
+          'El enlace no es de Google My Maps. Abre tu mapa en Google My Maps, pulsa «Compartir» y copia el enlace.'
+      };
+    }
+
+    var mid = '';
+    var pares = consulta.split('&');
+    for (var i = 0; i < pares.length; i++) {
+      var par = pares[i].split('=');
+      if (String(par[0] || '').toLowerCase() === 'mid') {
+        mid = par.slice(1).join('=');
+        try {
+          mid = decodeURIComponent(mid);
+        } catch (error) {
+          mid = String(mid || '');
+        }
+        break;
+      }
+    }
+
+    mid = String(mid || '').trim();
+    if (!mid || !/^[A-Za-z0-9._~-]+$/.test(mid) || mid.length > 500) {
+      return {
+        ok: false,
+        mensaje:
+          'El enlace no tiene el identificador del mapa (mid). En Google My Maps pulsa «Compartir» y copia el enlace completo.'
+      };
+    }
+
+    return { ok: true, url: limpio, mid: mid };
+  }
+
+  /* ----- Mensajes de la pantalla Mapa ----- */
+
+  function mostrarMensajeMapa(texto, esExito) {
+    mensajeMapa.textContent = texto;
+    mensajeMapa.classList.toggle('mensaje--exito', Boolean(esExito));
+    mensajeMapa.classList.toggle('mensaje--error', !esExito);
+    mensajeMapa.hidden = false;
+  }
+
+  function ocultarMensajeMapa() {
+    mensajeMapa.textContent = '';
+    mensajeMapa.classList.remove('mensaje--exito', 'mensaje--error');
+    mensajeMapa.hidden = true;
+  }
+
+  function mostrarAvisoMapa(texto) {
+    avisoMapa.textContent = texto;
+    avisoMapa.hidden = false;
+  }
+
+  function ocultarAvisoMapa() {
+    avisoMapa.textContent = '';
+    avisoMapa.hidden = true;
+  }
+
+  function mostrarEstadoMapa(texto, esExito) {
+    if (!texto) {
+      ocultarEstadoMapa();
+      return;
+    }
+    estadoMapa.textContent = texto;
+    estadoMapa.classList.toggle('mensaje--exito', Boolean(esExito));
+    estadoMapa.classList.toggle('mensaje--error', !esExito);
+    estadoMapa.hidden = false;
+  }
+
+  function ocultarEstadoMapa() {
+    estadoMapa.textContent = '';
+    estadoMapa.classList.remove('mensaje--exito', 'mensaje--error');
+    estadoMapa.hidden = true;
+  }
+
+  function mostrarNoIncrustableMapa(texto) {
+    if (!texto) {
+      mapaNoIncrustable.textContent = '';
+      mapaNoIncrustable.hidden = true;
+      return;
+    }
+    mapaNoIncrustable.textContent = texto;
+    mapaNoIncrustable.hidden = false;
+  }
+
+  /* ---------- Administrar hermanos ---------- */
+
+  function cargarHermanos() {
+    ocultarAvisoHermanos();
+    cuerpoHermanos.innerHTML = '';
+    hermanosActuales = [];
+    hermanosVacio.hidden = true;
+    textoHermanos.textContent = 'Cargando hermanos…';
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      textoHermanos.textContent = '';
+      hermanosVacio.textContent = 'Sin conexión con el servidor.';
+      hermanosVacio.hidden = false;
+      return;
+    }
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        if (!respuesta || !respuesta.ok) {
+          textoHermanos.textContent = '';
+          mostrarAvisoHermanos((respuesta && respuesta.mensaje) || 'No pude leer los hermanos.');
+          return;
+        }
+        pintarHermanos(respuesta.filas || []);
+      })
+      .withFailureHandler(function (error) {
+        textoHermanos.textContent = '';
+        mostrarAvisoHermanos((error && error.message) || 'No pude leer los hermanos.');
+      })
+      .obtenerHermanos();
+  }
+
+  function pintarHermanos(filas) {
+    cuerpoHermanos.innerHTML = '';
+    hermanosActuales = filas;
+
+    if (!filas.length) {
+      textoHermanos.textContent = '';
+      hermanosVacio.textContent = 'No hay hermanos registrados.';
+      hermanosVacio.hidden = false;
+      return;
+    }
+
+    hermanosVacio.hidden = true;
+    textoHermanos.textContent = filas.length + (filas.length === 1 ? ' hermano.' : ' hermanos.');
+
+    filas.forEach(function (hermano) {
+      var tr = document.createElement('tr');
+
+      agregarCelda(tr, 'ID', hermano.id || '—');
+      agregarCelda(tr, 'Nombre', hermano.nombre || '—');
+
+      var esActivo = hermano.activo === 'SI';
+      var celdaActivo = document.createElement('td');
+      celdaActivo.setAttribute('data-etiqueta', 'Activo');
+      var estado = document.createElement('span');
+      estado.className = 'estado';
+      if (esActivo) {
+        estado.classList.add('estado--disponible');
+        estado.textContent = 'SI';
+      } else {
+        estado.classList.add('estado--inactivo');
+        estado.textContent = 'NO';
+      }
+      celdaActivo.appendChild(estado);
+      tr.appendChild(celdaActivo);
+
+      var celdaAcciones = document.createElement('td');
+      celdaAcciones.setAttribute('data-etiqueta', 'Acciones');
+      var acciones = document.createElement('div');
+      acciones.className = 'tabla__botones';
+
+      var botonEditar = document.createElement('button');
+      botonEditar.type = 'button';
+      botonEditar.className = 'boton boton--secundario boton--pequeno';
+      botonEditar.textContent = 'Editar';
+      botonEditar.addEventListener('click', function () {
+        editarHermano(hermano);
+      });
+      acciones.appendChild(botonEditar);
+
+      var botonEstado = document.createElement('button');
+      botonEstado.type = 'button';
+      botonEstado.className = 'boton boton--secundario boton--pequeno';
+      botonEstado.textContent = esActivo ? 'Desactivar' : 'Activar';
+      botonEstado.addEventListener('click', function () {
+        cambiarEstadoHermano(hermano, esActivo ? 'NO' : 'SI', botonEstado);
+      });
+      acciones.appendChild(botonEstado);
+
+      var botonEliminar = document.createElement('button');
+      botonEliminar.type = 'button';
+      botonEliminar.className = 'boton boton--peligro boton--pequeno';
+      botonEliminar.textContent = 'Eliminar';
+      botonEliminar.addEventListener('click', function () {
+        confirmarEliminarHermano(hermano);
+      });
+      acciones.appendChild(botonEliminar);
+
+      celdaAcciones.appendChild(acciones);
+      tr.appendChild(celdaAcciones);
+
+      cuerpoHermanos.appendChild(tr);
+    });
+  }
+
+  function abrirFormularioHermano() {
+    ocultarMensajeHermano();
+    ocultarAvisoHermanos();
+    ocultarEstadoHermanos();
+    limpiarFormularioHermano();
+    tituloFormHermano.textContent = 'Nuevo hermano';
+    bloqueFormHermano.hidden = false;
+    if (bloqueFormHermano.scrollIntoView) {
+      bloqueFormHermano.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    hermanoNombre.focus();
+  }
+
+  function editarHermano(hermano) {
+    ocultarMensajeHermano();
+    ocultarAvisoHermanos();
+    ocultarEstadoHermanos();
+    hermanoId.value = hermano.id || '';
+    hermanoNombre.value = hermano.nombre || '';
+    hermanoActivo.value = hermano.activo === 'SI' ? 'SI' : 'NO';
+    tituloFormHermano.textContent = 'Editar hermano';
+    bloqueFormHermano.hidden = false;
+    if (bloqueFormHermano.scrollIntoView) {
+      bloqueFormHermano.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    hermanoNombre.focus();
+  }
+
+  function cancelarFormularioHermano() {
+    bloqueFormHermano.hidden = true;
+    limpiarFormularioHermano();
+    ocultarMensajeHermano();
+  }
+
+  function limpiarFormularioHermano() {
+    hermanoId.value = '';
+    hermanoNombre.value = '';
+    hermanoActivo.value = 'SI';
+    tituloFormHermano.textContent = 'Nuevo hermano';
+    btnGuardarHermano.disabled = false;
+    btnGuardarHermano.textContent = 'Guardar';
+  }
+
+  function alGuardarHermano(evento) {
+    evento.preventDefault();
+    ocultarMensajeHermano();
+
+    var id = hermanoId.value.trim();
+    var nombre = hermanoNombre.value.trim().replace(/\s+/g, ' ');
+    var activo = hermanoActivo.value === 'NO' ? 'NO' : 'SI';
+
+    if (!nombre) {
+      mostrarMensajeHermano('Escribe el nombre del hermano.', false);
+      hermanoNombre.focus();
+      return;
+    }
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      mostrarMensajeHermano('Sin conexión con el servidor no se puede guardar.', false);
+      return;
+    }
+
+    btnGuardarHermano.disabled = true;
+    btnGuardarHermano.textContent = 'Guardando…';
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        btnGuardarHermano.disabled = false;
+        btnGuardarHermano.textContent = 'Guardar';
+
+        if (!respuesta || !respuesta.ok) {
+          mostrarMensajeHermano(
+            (respuesta && respuesta.mensaje) || 'No se pudo guardar el hermano.',
+            false
+          );
+          return;
+        }
+
+        bloqueFormHermano.hidden = true;
+        limpiarFormularioHermano();
+        mostrarEstadoHermanos(respuesta.mensaje || 'Hermano guardado.', true);
+        cargarHermanos();
+        cargarResumen();
+      })
+      .withFailureHandler(function (error) {
+        btnGuardarHermano.disabled = false;
+        btnGuardarHermano.textContent = 'Guardar';
+        mostrarMensajeHermano(
+          (error && error.message) || 'No se pudo guardar el hermano.',
+          false
+        );
+      })
+      .guardarHermano({ id: id, nombre: nombre, activo: activo, token: tokenSesion });
+  }
+
+  function cambiarEstadoHermano(hermano, nuevoActivo, boton) {
+    ocultarAvisoHermanos();
+    ocultarEstadoHermanos();
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      mostrarAvisoHermanos('Sin conexión con el servidor no se puede cambiar el estado.');
+      return;
+    }
+
+    if (boton) {
+      boton.disabled = true;
+    }
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        if (boton) {
+          boton.disabled = false;
+        }
+        if (!respuesta || !respuesta.ok) {
+          mostrarAvisoHermanos(
+            (respuesta && respuesta.mensaje) || 'No se pudo cambiar el estado del hermano.'
+          );
+          return;
+        }
+        mostrarEstadoHermanos(respuesta.mensaje || 'Hermano actualizado.', true);
+        cargarHermanos();
+        cargarResumen();
+      })
+      .withFailureHandler(function (error) {
+        if (boton) {
+          boton.disabled = false;
+        }
+        mostrarAvisoHermanos(
+          (error && error.message) || 'No se pudo cambiar el estado del hermano.'
+        );
+      })
+      .guardarHermano({
+        id: hermano.id,
+        nombre: hermano.nombre,
+        activo: nuevoActivo,
+        token: tokenSesion
+      });
+  }
+
+  function confirmarEliminarHermano(hermano) {
+    ocultarEstadoHermanos();
+    hermanoPendienteEliminar = hermano;
+    modalEliminarHermanoMensaje.textContent = '¿Estás seguro de eliminar este hermano?';
+    btnConfirmarEliminarHermano.disabled = false;
+    btnConfirmarEliminarHermano.textContent = 'Confirmar eliminación';
+    btnCancelarEliminarHermano.disabled = false;
+    modalEliminarHermano.hidden = false;
+    btnCancelarEliminarHermano.focus();
+  }
+
+  function cerrarModalEliminarHermano() {
+    modalEliminarHermano.hidden = true;
+    hermanoPendienteEliminar = null;
+    btnConfirmarEliminarHermano.disabled = false;
+    btnConfirmarEliminarHermano.textContent = 'Confirmar eliminación';
+    btnCancelarEliminarHermano.disabled = false;
+  }
+
+  function confirmarEliminarHermanoAccion() {
+    var hermano = hermanoPendienteEliminar;
+    if (!hermano) {
+      cerrarModalEliminarHermano();
+      return;
+    }
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      cerrarModalEliminarHermano();
+      mostrarAvisoHermanos('Sin conexión con el servidor no se puede eliminar.');
+      return;
+    }
+
+    btnConfirmarEliminarHermano.disabled = true;
+    btnConfirmarEliminarHermano.textContent = 'Eliminando…';
+    btnCancelarEliminarHermano.disabled = true;
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        cerrarModalEliminarHermano();
+
+        if (!respuesta || !respuesta.ok) {
+          mostrarAvisoHermanos(
+            (respuesta && respuesta.mensaje) || 'No se pudo eliminar el hermano.'
+          );
+          return;
+        }
+
+        ocultarAvisoHermanos();
+        if (hermanoId.value.trim() === String(hermano.id)) {
+          cancelarFormularioHermano();
+        }
+        mostrarEstadoHermanos(respuesta.mensaje || 'Hermano eliminado.', true);
+        cargarHermanos();
+        cargarResumen();
+      })
+      .withFailureHandler(function (error) {
+        cerrarModalEliminarHermano();
+        mostrarAvisoHermanos(
+          (error && error.message) || 'No se pudo eliminar el hermano.'
+        );
+      })
+      .eliminarHermano({ id: hermano.id, token: tokenSesion });
+  }
+
+  /* ----- Mensajes de la pantalla Hermanos ----- */
+
+  function mostrarMensajeHermano(texto, esExito) {
+    mensajeHermano.textContent = texto;
+    mensajeHermano.classList.toggle('mensaje--exito', Boolean(esExito));
+    mensajeHermano.classList.toggle('mensaje--error', !esExito);
+    mensajeHermano.hidden = false;
+  }
+
+  function ocultarMensajeHermano() {
+    mensajeHermano.textContent = '';
+    mensajeHermano.classList.remove('mensaje--exito', 'mensaje--error');
+    mensajeHermano.hidden = true;
+  }
+
+  function mostrarAvisoHermanos(texto) {
+    avisoHermanos.textContent = texto;
+    avisoHermanos.hidden = false;
+  }
+
+  function ocultarAvisoHermanos() {
+    avisoHermanos.textContent = '';
+    avisoHermanos.hidden = true;
+  }
+
+  function mostrarEstadoHermanos(texto, esExito) {
+    if (!texto) {
+      ocultarEstadoHermanos();
+      return;
+    }
+    estadoHermanos.textContent = texto;
+    estadoHermanos.classList.toggle('mensaje--exito', Boolean(esExito));
+    estadoHermanos.classList.toggle('mensaje--error', !esExito);
+    estadoHermanos.hidden = false;
+  }
+
+  function ocultarEstadoHermanos() {
+    estadoHermanos.textContent = '';
+    estadoHermanos.classList.remove('mensaje--exito', 'mensaje--error');
+    estadoHermanos.hidden = true;
+  }
+
+  /* ---------- Asignaciones ---------- */
+
+  function cargarAsignacion(conservarMensaje) {
+    if (!conservarMensaje) {
+      ocultarMensajeAsignacion();
+    }
+
+    textoAnio.textContent =
+      'El año de servicio se guarda solo: ' + new Date().getFullYear() + '.';
+
+    if (!fechaAsignacion.value) {
+      fechaAsignacion.value = hoyISO();
+    }
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      llenarSelect(selectTerritorio, [], 'Sin conexión con el servidor');
+      llenarSelect(selectHermano, [], 'Sin conexión con el servidor');
+      return;
+    }
+
+    llenarSelect(selectTerritorio, [], 'Cargando territorios…');
+    llenarSelect(selectHermano, [], 'Cargando hermanos…');
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        if (!respuesta || !respuesta.ok) {
+          llenarSelect(selectTerritorio, [], 'No disponible');
+          llenarSelect(selectHermano, [], 'No disponible');
+          mostrarMensajeAsignacion(
+            (respuesta && respuesta.mensaje) || 'No pude cargar los datos del formulario.',
+            false
+          );
+          return;
+        }
+
+        if (respuesta.hoy && !fechaAsignacion.value) {
+          fechaAsignacion.value = respuesta.hoy;
+        }
+
+        llenarSelect(
+          selectTerritorio,
+          (respuesta.territorios || []).map(function (territorio) {
+            return {
+              valor: territorio.id,
+              texto: territorio.numero
+                ? territorio.numero + ' — ' + territorio.nombre
+                : territorio.nombre
+            };
+          }),
+          'Elige un territorio'
+        );
+
+        llenarSelect(
+          selectHermano,
+          (respuesta.hermanos || []).map(function (hermano) {
+            return { valor: hermano.id, texto: hermano.nombre };
+          }),
+          'Elige un hermano'
+        );
+
+        if (!mensajeAsignacion.hidden) {
+          return; // Ya hay un mensaje visible (por ejemplo, "completado").
+        }
+        if (!(respuesta.territorios || []).length) {
+          mostrarMensajeAsignacion('No hay territorios disponibles.', false);
+        } else if (!(respuesta.hermanos || []).length) {
+          mostrarMensajeAsignacion('No hay hermanos activos.', false);
+        }
+      })      .withFailureHandler(function (error) {
+        llenarSelect(selectTerritorio, [], 'No disponible');
+        llenarSelect(selectHermano, [], 'No disponible');
+        mostrarMensajeAsignacion(
+          (error && error.message) || 'No pude cargar los datos del formulario.',
+          false
+        );
+      })
+      .obtenerDatosFormulario();
+  }
+
+  function alGuardarAsignacion(evento) {
+    evento.preventDefault();
+    ocultarMensajeAsignacion();
+
+    var territorioId = selectTerritorio.value;
+    var hermanoId = selectHermano.value;
+    var fecha = fechaAsignacion.value;
+
+    if (!territorioId || !hermanoId) {
+      mostrarMensajeAsignacion('Elige un territorio y un hermano.', false);
+      return;
+    }
+    if (!fecha) {
+      mostrarMensajeAsignacion('Elige la fecha de asignación.', false);
+      return;
+    }
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      mostrarMensajeAsignacion('Sin conexión con el servidor no se puede guardar.', false);
+      return;
+    }
+
+    btnGuardarAsignacion.disabled = true;
+    btnGuardarAsignacion.textContent = 'Guardando…';
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        btnGuardarAsignacion.disabled = false;
+        btnGuardarAsignacion.textContent = 'Guardar';
+
+        if (!respuesta || !respuesta.ok) {
+          mostrarMensajeAsignacion(
+            (respuesta && respuesta.mensaje) || 'No se pudo guardar la asignación.',
+            false
+          );
+          return;
+        }
+
+        mostrarMensajeAsignacion(respuesta.mensaje || 'Asignación guardada.', true);
+        selectTerritorio.value = '';
+        selectHermano.value = '';
+        cargarAsignacion(true);
+        cargarAsignacionesActivas();
+        cargarResumen();
+      })
+      .withFailureHandler(function (error) {
+        btnGuardarAsignacion.disabled = false;
+        btnGuardarAsignacion.textContent = 'Guardar';
+        mostrarMensajeAsignacion(
+          (error && error.message) || 'No se pudo guardar la asignación.',
+          false
+        );
+      })
+      .guardarAsignacion({ territorioId: territorioId, hermanoId: hermanoId, fecha: fecha });
+  }
+
+  /* ---------- Asignaciones activas ---------- */
+
+  function cargarAsignacionesActivas() {
+    ocultarAvisoActivas();
+    listaActivas.innerHTML = '';
+    activasVacio.hidden = true;
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      activasVacio.textContent = 'Sin conexión con el servidor.';
+      activasVacio.hidden = false;
+      return;
+    }
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        if (!respuesta || !respuesta.ok) {
+          activasVacio.hidden = true;
+          mostrarAvisoActivas(
+            (respuesta && respuesta.mensaje) || 'No pude leer las asignaciones activas.'
+          );
+          return;
+        }
+        pintarAsignacionesActivas(respuesta.asignaciones || []);
+      })
+      .withFailureHandler(function (error) {
+        mostrarAvisoActivas(
+          (error && error.message) || 'No pude leer las asignaciones activas.'
+        );
+      })
+      .obtenerAsignacionesActivas();
+  }
+
+  function pintarAsignacionesActivas(asignaciones) {
+    listaActivas.innerHTML = '';
+
+    if (!asignaciones.length) {
+      activasVacio.textContent = 'No hay asignaciones activas.';
+      activasVacio.hidden = false;
+      return;
+    }
+
+    activasVacio.hidden = true;
+
+    asignaciones.forEach(function (asignacion) {
+      var tr = document.createElement('tr');
+
+      agregarCelda(tr, 'Territorio', textoDeTerritorio(asignacion));
+      agregarCelda(tr, 'Hermano', asignacion.hermano || '—');
+      agregarCelda(tr, 'Fecha de asignación', asignacion.fechaAsignacion || '—');
+      agregarCelda(tr, 'Año de servicio', asignacion.anioServicio || '—');
+
+      var celdaAccion = document.createElement('td');
+      celdaAccion.setAttribute('data-etiqueta', 'Acción');
+      var boton = document.createElement('button');
+      boton.type = 'button';
+      boton.className = 'boton boton--secundario boton--pequeno';
+      boton.textContent = 'Completar';
+      boton.addEventListener('click', function () {
+        completar(asignacion, boton);
+      });
+      celdaAccion.appendChild(boton);
+      tr.appendChild(celdaAccion);
+
+      listaActivas.appendChild(tr);
+    });
+  }
+
+  function textoDeTerritorio(asignacion) {
+    if (asignacion.numero && asignacion.nombreTerritorio) {
+      return 'Territorio ' + asignacion.numero + ' — ' + asignacion.nombreTerritorio;
+    }
+    if (asignacion.numero) {
+      return 'Territorio ' + asignacion.numero;
+    }
+    return asignacion.nombreTerritorio || 'Territorio ' + (asignacion.territorioId || 'sin número');
+  }
+
+  function completar(asignacion, boton) {
+    var textoOriginal = boton.textContent;
+    boton.disabled = true;
+    boton.textContent = 'Completando…';
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        boton.disabled = false;
+        boton.textContent = textoOriginal;
+
+        if (!respuesta || !respuesta.ok) {
+          mostrarMensajeAsignacion(
+            (respuesta && respuesta.mensaje) || 'No se pudo completar el territorio.',
+            false
+          );
+          return;
+        }
+
+        mostrarMensajeAsignacion(respuesta.mensaje || 'Territorio completado.', true);
+        cargarAsignacion(true);
+        cargarAsignacionesActivas();
+        cargarResumen();
+      })
+      .withFailureHandler(function (error) {
+        boton.disabled = false;
+        boton.textContent = textoOriginal;
+        mostrarMensajeAsignacion(
+          (error && error.message) || 'No se pudo completar el territorio.',
+          false
+        );
+      })
+      .completarAsignacion(asignacion.id);
+  }
+
+  function mostrarAvisoActivas(texto) {
+    avisoActivas.textContent = texto;
+    avisoActivas.hidden = false;
+  }
+
+  function ocultarAvisoActivas() {
+    avisoActivas.textContent = '';
+    avisoActivas.hidden = true;
+  }
+
+  function llenarSelect(select, opciones, textoVacio) {
+    select.innerHTML = '';
+
+    var vacio = document.createElement('option');
+    vacio.value = '';
+    vacio.textContent = textoVacio;
+    select.appendChild(vacio);
+
+    opciones.forEach(function (opcion) {
+      var elemento = document.createElement('option');
+      elemento.value = opcion.valor;
+      elemento.textContent = opcion.texto;
+      select.appendChild(elemento);
+    });
+  }
+
+  function hoyISO() {
+    var hoy = new Date();
+    var mes = String(hoy.getMonth() + 1).padStart(2, '0');
+    var dia = String(hoy.getDate()).padStart(2, '0');
+    return hoy.getFullYear() + '-' + mes + '-' + dia;
+  }
+
+  function mostrarMensajeAsignacion(texto, esExito) {
+    mensajeAsignacion.textContent = texto;
+    mensajeAsignacion.classList.toggle('mensaje--exito', Boolean(esExito));
+    mensajeAsignacion.classList.toggle('mensaje--error', !esExito);
+    mensajeAsignacion.hidden = false;
+  }
+
+  function ocultarMensajeAsignacion() {
+    mensajeAsignacion.textContent = '';
+    mensajeAsignacion.classList.remove('mensaje--exito', 'mensaje--error');
+    mensajeAsignacion.hidden = true;
+  }
+
+  /* ---------- Historial ---------- */
+
+  function alBuscarHistorial(evento) {
+    evento.preventDefault();
+    cargarHistorial();
+  }
+
+  function limpiarFiltrosHistorial() {
+    histTerritorio.value = '';
+    histHermano.value = '';
+    histAnio.value = '';
+    cargarHistorial();
+  }
+
+  function cargarHistorial() {
+    ocultarAvisoHistorial();
+    cuerpoHistorial.innerHTML = '';
+    historialVacio.hidden = true;
+    textoHistorial.textContent = 'Cargando historial…';
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      textoHistorial.textContent = '';
+      historialVacio.textContent = 'Sin conexión con el servidor.';
+      historialVacio.hidden = false;
+      return;
+    }
+
+    var filtros = {
+      territorio: histTerritorio.value.trim(),
+      hermano: histHermano.value.trim(),
+      anio: histAnio.value.trim()
+    };
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        if (!respuesta || !respuesta.ok) {
+          textoHistorial.textContent = '';
+          mostrarAvisoHistorial(
+            (respuesta && respuesta.mensaje) || 'No pude leer el historial.'
+          );
+          return;
+        }
+        pintarHistorial(respuesta.filas || [], Number(respuesta.total) || 0, filtros);
+      })
+      .withFailureHandler(function (error) {
+        textoHistorial.textContent = '';
+        mostrarAvisoHistorial((error && error.message) || 'No pude leer el historial.');
+      })
+      .obtenerHistorial(filtros);
+  }
+
+  function pintarHistorial(filas, total, filtros) {
+    cuerpoHistorial.innerHTML = '';
+
+    var hayFiltros = Boolean(filtros.territorio || filtros.hermano || filtros.anio);
+
+    if (!filas.length) {
+      textoHistorial.textContent = hayFiltros ? '0 de ' + total + ' asignaciones.' : '';
+      historialVacio.textContent = hayFiltros
+        ? 'Ninguna asignación coincide con la búsqueda.'
+        : 'No hay asignaciones en el historial.';
+      historialVacio.hidden = false;
+      return;
+    }
+
+    historialVacio.hidden = true;
+    textoHistorial.textContent = hayFiltros
+      ? filas.length + ' de ' + total + ' asignaciones.'
+      : filas.length + (filas.length === 1 ? ' asignación.' : ' asignaciones.');
+
+    filas.forEach(function (fila) {
+      var tr = document.createElement('tr');
+
+      agregarCelda(tr, 'Territorio', textoDeTerritorioDeHistorial(fila));
+      agregarCelda(tr, 'Hermano', fila.hermano || '—');
+      agregarCelda(tr, 'Fecha de asignación', fila.fechaAsignacion || '—');
+      agregarCelda(tr, 'Fecha de completado', fila.fechaCompletado || '—');
+      agregarCelda(tr, 'Año de servicio', fila.anioServicio || '—');
+
+      cuerpoHistorial.appendChild(tr);
+    });
+  }
+
+  function agregarCelda(fila, etiqueta, texto) {
+    var celda = document.createElement('td');
+    celda.setAttribute('data-etiqueta', etiqueta);
+    celda.textContent = texto;
+    fila.appendChild(celda);
+  }
+
+  function textoDeTerritorioDeHistorial(fila) {
+    if (fila.numero && fila.nombreTerritorio) {
+      return fila.numero + ' — ' + fila.nombreTerritorio;
+    }
+    if (fila.numero) {
+      return fila.numero;
+    }
+    return fila.nombreTerritorio || 'Sin territorio';
+  }
+
+  function mostrarAvisoHistorial(texto) {
+    avisoHistorial.textContent = texto;
+    avisoHistorial.hidden = false;
+  }
+
+  function ocultarAvisoHistorial() {
+    avisoHistorial.textContent = '';
+    avisoHistorial.hidden = true;
+  }
+
+  /* ---------- Administrar territorios ---------- */
+
+  function alBuscarTerritorios(evento) {
+    evento.preventDefault();
+    cargarTerritorios();
+  }
+
+  function limpiarBusquedaTerritorios() {
+    buscarTerritorioNumero.value = '';
+    cargarTerritorios();
+  }
+
+  function cargarTerritorios() {
+    ocultarAvisoTerritorios();
+    cuerpoTerritorios.innerHTML = '';
+    territoriosActuales = [];
+    territoriosVacio.hidden = true;
+    textoTerritorios.textContent = 'Cargando territorios…';
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      textoTerritorios.textContent = '';
+      territoriosVacio.textContent = 'Sin conexión con el servidor.';
+      territoriosVacio.hidden = false;
+      return;
+    }
+
+    var filtro = buscarTerritorioNumero.value.trim();
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        if (!respuesta || !respuesta.ok) {
+          textoTerritorios.textContent = '';
+          mostrarAvisoTerritorios(
+            (respuesta && respuesta.mensaje) || 'No pude leer los territorios.'
+          );
+          return;
+        }
+        pintarTerritorios(respuesta.filas || [], Number(respuesta.total) || 0, filtro);
+      })
+      .withFailureHandler(function (error) {
+        textoTerritorios.textContent = '';
+        mostrarAvisoTerritorios((error && error.message) || 'No pude leer los territorios.');
+      })
+      .obtenerTerritorios({ numero: filtro });
+  }
+
+  function pintarTerritorios(filas, total, filtro) {
+    cuerpoTerritorios.innerHTML = '';
+    territoriosActuales = filas;
+
+    if (!filas.length) {
+      textoTerritorios.textContent = filtro ? '0 de ' + total + ' territorios.' : '';
+      territoriosVacio.textContent = filtro
+        ? 'Ningún territorio coincide con esa búsqueda.'
+        : 'No hay territorios registrados.';
+      territoriosVacio.hidden = false;
+      return;
+    }
+
+    territoriosVacio.hidden = true;
+    textoTerritorios.textContent = filtro
+      ? filas.length + ' de ' + total + ' territorios.'
+      : filas.length + (filas.length === 1 ? ' territorio.' : ' territorios.');
+
+    filas.forEach(function (territorio) {
+      var tr = document.createElement('tr');
+
+      agregarCelda(tr, 'Número', territorio.numero || '—');
+      agregarCelda(tr, 'Nombre', territorio.nombre || '—');
+
+      var celdaEstado = document.createElement('td');
+      celdaEstado.setAttribute('data-etiqueta', 'Estado');
+      var estado = document.createElement('span');
+      estado.className = 'estado';
+      var estadoTexto = territorio.estado || '—';
+      var estadoClave = estadoTexto.toLowerCase();
+      if (estadoClave === 'disponible') {
+        estado.classList.add('estado--disponible');
+      } else if (estadoClave === 'asignado') {
+        estado.classList.add('estado--asignado');
+      }
+      estado.textContent = estadoTexto;
+      celdaEstado.appendChild(estado);
+      tr.appendChild(celdaEstado);
+
+      var celdaMapa = document.createElement('td');
+      celdaMapa.setAttribute('data-etiqueta', 'Mapa');
+      var accionesMapa = document.createElement('div');
+      accionesMapa.className = 'tabla__botones';
+
+      var botonVer = document.createElement('button');
+      botonVer.type = 'button';
+      botonVer.className = 'boton boton--secundario boton--pequeno';
+      botonVer.textContent = 'Ver en mapa';
+      botonVer.addEventListener('click', function () {
+        mostrarTerritorioEnVisor(territorio, true);
+      });
+      accionesMapa.appendChild(botonVer);
+
+      if (territorio.urlMapa) {
+        var enlace = document.createElement('a');
+        enlace.className = 'boton boton--secundario boton--pequeno';
+        enlace.href = territorio.urlMapa;
+        enlace.target = '_blank';
+        enlace.rel = 'noopener';
+        enlace.textContent = 'Abrir en Google Maps';
+        accionesMapa.appendChild(enlace);
+      }
+
+      celdaMapa.appendChild(accionesMapa);
+      tr.appendChild(celdaMapa);
+
+      var celdaAcciones = document.createElement('td');
+      celdaAcciones.setAttribute('data-etiqueta', 'Acciones');
+      var accionesTerritorio = document.createElement('div');
+      accionesTerritorio.className = 'tabla__botones';
+
+      var botonEditar = document.createElement('button');
+      botonEditar.type = 'button';
+      botonEditar.className = 'boton boton--secundario boton--pequeno';
+      botonEditar.textContent = 'Editar';
+      botonEditar.addEventListener('click', function () {
+        editarTerritorio(territorio);
+      });
+      accionesTerritorio.appendChild(botonEditar);
+
+      var botonEliminar = document.createElement('button');
+      botonEliminar.type = 'button';
+      botonEliminar.className = 'boton boton--peligro boton--pequeno';
+      botonEliminar.textContent = 'Eliminar';
+      botonEliminar.addEventListener('click', function () {
+        confirmarEliminarTerritorio(territorio);
+      });
+      accionesTerritorio.appendChild(botonEliminar);
+
+      celdaAcciones.appendChild(accionesTerritorio);
+      tr.appendChild(celdaAcciones);
+
+      cuerpoTerritorios.appendChild(tr);
+    });
+  }
+
+  function confirmarEliminarTerritorio(territorio) {
+    territorioPendienteEliminar = territorio;
+    var numero = territorio.numero || String(territorio.id || '');
+    modalEliminarMensaje.textContent =
+      '¿Estás seguro de eliminar el territorio ' +
+      numero +
+      ' seleccionado? Esta acción no se puede deshacer.';
+    modalConfirmarEliminar.hidden = false;
+    btnCancelarEliminar.focus();
+  }
+
+  function cerrarModalEliminar() {
+    modalConfirmarEliminar.hidden = true;
+    territorioPendienteEliminar = null;
+    btnConfirmarEliminar.disabled = false;
+    btnConfirmarEliminar.textContent = 'Confirmar eliminación';
+  }
+
+  function confirmarEliminarTerritorioAccion() {
+    var territorio = territorioPendienteEliminar;
+    if (!territorio) {
+      cerrarModalEliminar();
+      return;
+    }
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      mostrarMensajeTerritorio('Sin conexión con el servidor no se puede eliminar.', false);
+      cerrarModalEliminar();
+      return;
+    }
+
+    ocultarMensajeTerritorio();
+    btnConfirmarEliminar.disabled = true;
+    btnConfirmarEliminar.textContent = 'Eliminando…';
+    btnCancelarEliminar.disabled = true;
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        btnCancelarEliminar.disabled = false;
+        btnConfirmarEliminar.disabled = false;
+        btnConfirmarEliminar.textContent = 'Confirmar eliminación';
+
+        if (!respuesta || !respuesta.ok) {
+          cerrarModalEliminar();
+          mostrarMensajeTerritorio(
+            (respuesta && respuesta.mensaje) || 'No se pudo eliminar el territorio.',
+            false
+          );
+          return;
+        }
+
+        // Si se estaba editando este mismo territorio, limpiar el formulario.
+        if (String(territorioId.value || '') === String(territorio.id || '')) {
+          limpiarFormularioTerritorio();
+          reiniciarVisor();
+        }
+
+        cerrarModalEliminar();
+        mostrarMensajeTerritorio(respuesta.mensaje || 'Territorio eliminado.', true);
+        cargarTerritorios();
+        cargarResumen();
+      })
+      .withFailureHandler(function (error) {
+        btnCancelarEliminar.disabled = false;
+        btnConfirmarEliminar.disabled = false;
+        btnConfirmarEliminar.textContent = 'Confirmar eliminación';
+        cerrarModalEliminar();
+        mostrarMensajeTerritorio(
+          (error && error.message) || 'No se pudo eliminar el territorio.',
+          false
+        );
+      })
+      .eliminarTerritorio({ id: territorio.id, token: tokenSesion });
+  }
+
+  function editarTerritorio(territorio) {
+    ocultarMensajeTerritorio();
+    ocultarEstadoKml();
+
+    territorioId.value = territorio.id;
+    territorioNumero.value = territorio.numero;
+    territorioNombre.value = territorio.nombre;
+    territorioLink.value = territorio.linkMapa;
+    territorioKml.value = '';
+    territorioCoordenadas.value = '';
+    territorioGeoJSON.value = '';
+    campoCoordenadas.hidden = false;
+    btnQuitarPoligono.hidden = true;
+
+    var datos = analizarCoordenadas(territorio.coordenadas);
+    if (datos.tipo === 'poligono') {
+      territorioGeoJSON.value = territorio.coordenadas;
+      campoCoordenadas.hidden = true;
+      btnQuitarPoligono.hidden = false;
+      mostrarEstadoKml(
+        'Polígono guardado. ' + datos.resumen + '. Pega otro KML y pulsa «Procesar KML» para reemplazarlo.',
+        'info'
+      );
+    } else if (territorio.coordenadas) {
+      // Coordenadas simples, o un texto guardado que hay que corregir.
+      territorioCoordenadas.value = territorio.coordenadas;
+    }
+
+    tituloFormTerritorio.textContent = 'Editar territorio ' + (territorio.numero || '');
+    btnCancelarTerritorio.hidden = false;
+    mostrarTerritorioEnVisor(territorio, false);
+
+    if (formTerritorio.scrollIntoView) {
+      formTerritorio.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    territorioNumero.focus();
+  }
+
+  function cancelarEdicionTerritorio() {
+    limpiarFormularioTerritorio();
+    ocultarMensajeTerritorio();
+    reiniciarVisor();
+  }
+
+  function limpiarFormularioTerritorio() {
+    territorioId.value = '';
+    territorioNumero.value = '';
+    territorioNombre.value = '';
+    territorioLink.value = '';
+    territorioCoordenadas.value = '';
+    territorioKml.value = '';
+    territorioGeoJSON.value = '';
+    campoCoordenadas.hidden = false;
+    btnQuitarPoligono.hidden = true;
+    ocultarEstadoKml();
+    tituloFormTerritorio.textContent = 'Nuevo territorio';
+    btnCancelarTerritorio.hidden = true;
+  }
+
+  function alGuardarTerritorio(evento) {
+    evento.preventDefault();
+    ocultarMensajeTerritorio();
+
+    var id = territorioId.value.trim();
+    var numero = territorioNumero.value.trim();
+    var nombre = territorioNombre.value.trim();
+    var linkMapa = territorioLink.value.trim();
+    var geoJSON = territorioGeoJSON.value.trim();
+    var coordenadas = territorioCoordenadas.value.trim();
+
+    if (!numero) {
+      mostrarMensajeTerritorio('Escribe el número de territorio.', false);
+      territorioNumero.focus();
+      return;
+    }
+    if (!nombre) {
+      mostrarMensajeTerritorio('Escribe el nombre del territorio.', false);
+      territorioNombre.focus();
+      return;
+    }
+    if (linkMapa && !/^https?:\/\/\S+$/i.test(linkMapa)) {
+      mostrarMensajeTerritorio(
+        'El enlace de Google Maps debe empezar con https:// y no tener espacios.',
+        false
+      );
+      territorioLink.focus();
+      return;
+    }
+    if (geoJSON) {
+      // Se revisa otra vez el polígono justo antes de guardar.
+      var revision;
+      try {
+        revision = validarGeoJSONCliente(JSON.parse(geoJSON));
+      } catch (error) {
+        revision = { ok: false, mensaje: 'El polígono no es un GeoJSON válido. Vuelve a procesar el KML.' };
+      }
+      if (!revision.ok) {
+        mostrarMensajeTerritorio(revision.mensaje, false);
+        return;
+      }
+      if (geoJSON.length > LIMITE_CARACTERES_CELDA) {
+        mostrarMensajeTerritorio(
+          'El polígono es demasiado grande para guardarlo en la hoja (máximo 50.000 caracteres). Usa un KML con menos vértices.',
+          false
+        );
+        return;
+      }
+    } else if (coordenadas && !PATRON_COORDENADAS_SIMPLES.test(coordenadas)) {
+      mostrarMensajeTerritorio(
+        'Escribe las coordenadas como latitud, longitud. Ejemplo: 14.6349, -90.5069.',
+        false
+      );
+      territorioCoordenadas.focus();
+      return;
+    }
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      mostrarMensajeTerritorio('Sin conexión con el servidor no se puede guardar.', false);
+      return;
+    }
+
+    btnGuardarTerritorio.disabled = true;
+    btnGuardarTerritorio.textContent = 'Guardando…';
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        btnGuardarTerritorio.disabled = false;
+        btnGuardarTerritorio.textContent = 'Guardar';
+
+        if (!respuesta || !respuesta.ok) {
+          mostrarMensajeTerritorio(
+            (respuesta && respuesta.mensaje) || 'No se pudo guardar el territorio.',
+            false
+          );
+          return;
+        }
+
+        limpiarFormularioTerritorio();
+        reiniciarVisor();
+        mostrarMensajeTerritorio(respuesta.mensaje || 'Territorio guardado.', true);
+        cargarTerritorios();
+        cargarResumen();
+      })
+      .withFailureHandler(function (error) {
+        btnGuardarTerritorio.disabled = false;
+        btnGuardarTerritorio.textContent = 'Guardar';
+        mostrarMensajeTerritorio(
+          (error && error.message) || 'No se pudo guardar el territorio.',
+          false
+        );
+      })
+      .guardarTerritorio({
+        id: id,
+        numero: numero,
+        nombre: nombre,
+        linkMapa: linkMapa,
+        coordenadas: geoJSON || coordenadas,
+        token: tokenSesion
+      });
+  }
+
+  function mostrarMensajeTerritorio(texto, esExito) {
+    mensajeTerritorio.textContent = texto;
+    mensajeTerritorio.classList.toggle('mensaje--exito', Boolean(esExito));
+    mensajeTerritorio.classList.toggle('mensaje--error', !esExito);
+    mensajeTerritorio.hidden = false;
+  }
+
+  function ocultarMensajeTerritorio() {
+    mensajeTerritorio.textContent = '';
+    mensajeTerritorio.classList.remove('mensaje--exito', 'mensaje--error');
+    mensajeTerritorio.hidden = true;
+  }
+
+  function mostrarAvisoTerritorios(texto) {
+    avisoTerritorios.textContent = texto;
+    avisoTerritorios.hidden = false;
+  }
+
+  function ocultarAvisoTerritorios() {
+    avisoTerritorios.textContent = '';
+    avisoTerritorios.hidden = true;
+  }
+
+  /* ---------- KML, GeoJSON y visor Leaflet ---------- */
+
+  function alProcesarKml() {
+    ocultarMensajeTerritorio();
+
+    var resultado = convertirKmlAGeoJSON(territorioKml.value);
+    if (!resultado.ok) {
+      mostrarEstadoKml(resultado.mensaje, 'error');
+      return;
+    }
+
+    var geoJSON = JSON.stringify(resultado.geojson);
+    if (geoJSON.length > LIMITE_CARACTERES_CELDA) {
+      mostrarEstadoKml(
+        'El polígono es demasiado grande para guardarlo en la hoja (máximo 50.000 caracteres). Usa un KML con menos vértices.',
+        'error'
+      );
+      return;
+    }
+
+    territorioGeoJSON.value = geoJSON;
+    territorioCoordenadas.value = '';
+    campoCoordenadas.hidden = true;
+    btnQuitarPoligono.hidden = false;
+    mostrarEstadoKml('KML convertido. ' + resultado.resumen + '.', 'exito');
+    mostrarVistaPreviaKml(resultado.geojson);
+  }
+
+  function quitarPoligono() {
+    territorioGeoJSON.value = '';
+    btnQuitarPoligono.hidden = true;
+    campoCoordenadas.hidden = false;
+    mostrarEstadoKml(
+      'Polígono quitado. Puedes escribir coordenadas simples o pegar otro KML.',
+      'info'
+    );
+    reiniciarVisor();
+  }
+
+  /**
+   * Convierte un texto KML (un Placemark completo o un documento KML)
+   * a un Feature de GeoJSON con geometría Polygon o MultiPolygon.
+   * Conserva todos los vértices originales, en el mismo orden.
+   */
+  function convertirKmlAGeoJSON(textoKml) {
+    var texto = String(textoKml == null ? '' : textoKml).trim();
+    if (!texto) {
+      return { ok: false, mensaje: 'Pega primero el código KML.' };
+    }
+    if (typeof DOMParser === 'undefined') {
+      return {
+        ok: false,
+        mensaje: 'Este navegador no puede leer KML. Usa un navegador actualizado.'
+      };
+    }
+
+    var analizador = new DOMParser();
+    var doc = analizador.parseFromString(texto, 'text/xml');
+    var raiz = doc && doc.documentElement;
+    var errorXml =
+      !raiz ||
+      nombreLocalKml(raiz) === 'parsererror' ||
+      buscarElementosKml(doc, 'parsererror').length;
+
+    if (errorXml) {
+      // Algunos KML traen etiquetas HTML sin cerrar (por ejemplo <br> en la
+      // descripción) y eso rompe la lectura XML. Se intenta leer como HTML,
+      // que tolera esos errores, y se buscan igual los polígonos.
+      var docHtml = null;
+      try {
+        docHtml = analizador.parseFromString(texto, 'text/html');
+      } catch (e) {
+        docHtml = null;
+      }
+      var hayPoligonoHtml = docHtml && buscarElementosKml(docHtml, 'polygon').length;
+      if (!hayPoligonoHtml) {
+        return {
+          ok: false,
+          mensaje:
+            'El KML no es válido. Revisa que el texto esté completo y que no tenga etiquetas HTML sin cerrar (como <br>) dentro de <description>. Vuelve a intentarlo.'
+        };
+      }
+      doc = docHtml;
+    }
+
+    var placemarks = buscarElementosKml(doc, 'placemark');
+    var contenedores = placemarks.length ? placemarks : [doc];
+    var poligonos = [];
+    var nombre = '';
+
+    for (var i = 0; i < contenedores.length; i++) {
+      var contenedor = contenedores[i];
+      var poligonosAqui = buscarElementosKml(contenedor, 'polygon');
+      if (!poligonosAqui.length) {
+        continue;
+      }
+
+      if (!nombre && placemarks.length) {
+        var nodoNombre = hijosElementoKml(contenedor, 'name')[0];
+        if (nodoNombre) {
+          nombre = String(nodoNombre.textContent || '').trim();
+        }
+      }
+
+      for (var j = 0; j < poligonosAqui.length; j++) {
+        var conversion = convertirPoligonoKml(poligonosAqui[j]);
+        if (!conversion.ok) {
+          return conversion;
+        }
+        poligonos.push(conversion.anillos);
+      }
+    }
+
+    if (!poligonos.length) {
+      return {
+        ok: false,
+        mensaje:
+          'No encontré ningún polígono (Polygon) en el KML. Pega un Placemark completo que tenga un polígono.'
+      };
+    }
+
+    var geometria;
+    if (poligonos.length === 1) {
+      geometria = { type: 'Polygon', coordinates: poligonos[0] };
+    } else {
+      geometria = { type: 'MultiPolygon', coordinates: poligonos };
+    }
+
+    var geojson = {
+      type: 'Feature',
+      properties: nombre ? { nombre: nombre } : {},
+      geometry: geometria
+    };
+
+    // Validar el resultado antes de usarlo o guardarlo.
+    var revision = validarGeoJSONCliente(geojson);
+    if (!revision.ok) {
+      return { ok: false, mensaje: revision.mensaje };
+    }
+
+    return {
+      ok: true,
+      geojson: geojson,
+      resumen: resumenDeGeoJSON(revision)
+    };
+  }
+
+  function convertirPoligonoKml(polygon) {
+    var exterior = hijosElementoKml(polygon, 'outerboundaryis')[0];
+    if (!exterior) {
+      return {
+        ok: false,
+        mensaje: 'Un polígono del KML no tiene anillo exterior (outerBoundaryIs).'
+      };
+    }
+
+    var nodoExterior = buscarElementosKml(exterior, 'coordinates')[0];
+    if (!nodoExterior) {
+      return { ok: false, mensaje: 'El anillo exterior del polígono no tiene coordenadas.' };
+    }
+
+    var anilloExterior = leerAnilloKml(nodoExterior.textContent);
+    if (!anilloExterior.ok) {
+      return anilloExterior;
+    }
+
+    var anillos = [anilloExterior.anillo];
+    var interiores = hijosElementoKml(polygon, 'innerboundaryis');
+
+    for (var i = 0; i < interiores.length; i++) {
+      var nodoInterior = buscarElementosKml(interiores[i], 'coordinates')[0];
+      if (!nodoInterior) {
+        return { ok: false, mensaje: 'Un anillo interior del polígono no tiene coordenadas.' };
+      }
+      var anilloInterior = leerAnilloKml(nodoInterior.textContent);
+      if (!anilloInterior.ok) {
+        return anilloInterior;
+      }
+      anillos.push(anilloInterior.anillo);
+    }
+
+    return { ok: true, anillos: anillos };
+  }
+
+  /**
+   * Lee el texto de un <coordinates> de KML: "longitud,latitud[,altitud]".
+   * Devuelve el anillo como [longitud, latitud] (con altitud si venía).
+   */
+  function leerAnilloKml(texto) {
+    var limpio = String(texto == null ? '' : texto).trim();
+    if (!limpio) {
+      return { ok: false, mensaje: 'Un anillo del polígono no tiene coordenadas.' };
+    }
+
+    var grupos = limpio.split(/\s+/);
+    var anillo = [];
+
+    for (var i = 0; i < grupos.length; i++) {
+      var partes = grupos[i].split(',');
+      if (partes.length < 2) {
+        return { ok: false, mensaje: 'Hay una coordenada del KML con formato incorrecto.' };
+      }
+
+      var textoLng = String(partes[0]).trim();
+      var textoLat = String(partes[1]).trim();
+      if (!PATRON_NUMERO_KML.test(textoLng) || !PATRON_NUMERO_KML.test(textoLat)) {
+        return { ok: false, mensaje: 'Hay una coordenada del KML que no es un número.' };
+      }
+
+      var lng = Number(textoLng);
+      var lat = Number(textoLat);
+      if (lng < -180 || lng > 180 || lat < -90 || lat > 90) {
+        return {
+          ok: false,
+          mensaje:
+            'Una coordenada del KML está fuera de rango (longitud -180 a 180, latitud -90 a 90).'
+        };
+      }
+
+      var posicion = [lng, lat];
+      if (partes.length >= 3) {
+        var textoAlt = String(partes[2]).trim();
+        if (textoAlt && PATRON_NUMERO_KML.test(textoAlt)) {
+          posicion.push(Number(textoAlt));
+        }
+      }
+      anillo.push(posicion);
+    }
+
+    // GeoJSON exige que el primer punto se repita al final.
+    // Si el KML no lo traía, se agrega sin quitar ningún vértice original.
+    var primero = anillo[0];
+    var ultimo = anillo[anillo.length - 1];
+    if (primero[0] !== ultimo[0] || primero[1] !== ultimo[1]) {
+      anillo.push(primero.slice());
+    }
+
+    if (anillo.length < 4) {
+      return { ok: false, mensaje: 'Un anillo del KML necesita al menos 3 vértices distintos.' };
+    }
+
+    var revision = validarAnilloCliente(anillo);
+    if (!revision.ok) {
+      return revision;
+    }
+
+    return { ok: true, anillo: anillo };
+  }
+
+  function nombreLocalKml(nodo) {
+    var nombre = nodo.localName || nodo.nodeName || '';
+    return String(nombre).replace(/^.*:/, '').toLowerCase();
+  }
+
+  function hijosElementoKml(nodo, nombre) {
+    var resultado = [];
+    var hijos = nodo.childNodes || [];
+    for (var i = 0; i < hijos.length; i++) {
+      if (hijos[i].nodeType === 1 && nombreLocalKml(hijos[i]) === nombre) {
+        resultado.push(hijos[i]);
+      }
+    }
+    return resultado;
+  }
+
+  function buscarElementosKml(nodo, nombre) {
+    var resultado = [];
+
+    function recorrer(actual) {
+      var hijos = actual.childNodes || [];
+      for (var i = 0; i < hijos.length; i++) {
+        var hijo = hijos[i];
+        if (hijo.nodeType !== 1) {
+          continue;
+        }
+        if (nombreLocalKml(hijo) === nombre) {
+          resultado.push(hijo);
+        } else {
+          recorrer(hijo);
+        }
+      }
+    }
+
+    recorrer(nodo);
+    return resultado;
+  }
+
+  /**
+   * Valida un objeto GeoJSON (Polygon o MultiPolygon).
+   * Devuelve { ok: true, poligonos, vertices, tipo } o { ok: false, mensaje }.
+   */
+  function validarGeoJSONCliente(objeto) {
+    if (!objeto || typeof objeto !== 'object' || Array.isArray(objeto)) {
+      return { ok: false, mensaje: 'El GeoJSON no es un objeto válido.' };
+    }
+
+    var geometrias = [];
+    var i;
+
+    if (objeto.type === 'FeatureCollection') {
+      if (!Array.isArray(objeto.features) || !objeto.features.length) {
+        return { ok: false, mensaje: 'El GeoJSON no tiene geometrías.' };
+      }
+      for (i = 0; i < objeto.features.length; i++) {
+        var caracteristica = objeto.features[i];
+        if (!caracteristica || caracteristica.type !== 'Feature' || !caracteristica.geometry) {
+          return { ok: false, mensaje: 'El GeoJSON tiene una característica sin geometría.' };
+        }
+        geometrias.push(caracteristica.geometry);
+      }
+    } else if (objeto.type === 'Feature') {
+      geometrias.push(objeto.geometry);
+    } else if (objeto.type === 'Polygon' || objeto.type === 'MultiPolygon') {
+      geometrias.push(objeto);
+    } else {
+      return {
+        ok: false,
+        mensaje: 'El GeoJSON debe ser de tipo Feature, Polygon o MultiPolygon.'
+      };
+    }
+
+    var poligonos = 0;
+    var vertices = 0;
+    var hayPolygon = false;
+    var hayMultiPolygon = false;
+
+    for (i = 0; i < geometrias.length; i++) {
+      var geometria = geometrias[i];
+      if (!geometria || typeof geometria !== 'object') {
+        return { ok: false, mensaje: 'El GeoJSON tiene una geometría vacía.' };
+      }
+
+      if (geometria.type === 'Polygon') {
+        var revisionPoligono = validarPoligonoCliente(geometria.coordinates);
+        if (!revisionPoligono.ok) {
+          return revisionPoligono;
+        }
+        poligonos += 1;
+        vertices += revisionPoligono.vertices;
+        hayPolygon = true;
+      } else if (geometria.type === 'MultiPolygon') {
+        if (!Array.isArray(geometria.coordinates) || !geometria.coordinates.length) {
+          return { ok: false, mensaje: 'El MultiPolygon no tiene polígonos.' };
+        }
+        for (var p = 0; p < geometria.coordinates.length; p++) {
+          var revisionParte = validarPoligonoCliente(geometria.coordinates[p]);
+          if (!revisionParte.ok) {
+            return revisionParte;
+          }
+          poligonos += 1;
+          vertices += revisionParte.vertices;
+        }
+        hayMultiPolygon = true;
+      } else {
+        return { ok: false, mensaje: 'Solo se permiten polígonos (Polygon o MultiPolygon).' };
+      }
+    }
+
+    var tipo = 'Polygon';
+    if (hayMultiPolygon && !hayPolygon) {
+      tipo = 'MultiPolygon';
+    } else if (hayMultiPolygon && hayPolygon) {
+      tipo = 'Mixto';
+    }
+
+    return { ok: true, poligonos: poligonos, vertices: vertices, tipo: tipo };
+  }
+
+  function validarPoligonoCliente(anillos) {
+    if (!Array.isArray(anillos) || !anillos.length) {
+      return { ok: false, mensaje: 'El polígono no tiene anillos de coordenadas.' };
+    }
+
+    var vertices = 0;
+    for (var i = 0; i < anillos.length; i++) {
+      var revision = validarAnilloCliente(anillos[i]);
+      if (!revision.ok) {
+        return revision;
+      }
+      vertices += revision.vertices;
+    }
+    return { ok: true, vertices: vertices };
+  }
+
+  function validarAnilloCliente(anillo) {
+    if (!Array.isArray(anillo) || anillo.length < 4) {
+      return {
+        ok: false,
+        mensaje:
+          'Un anillo del polígono necesita al menos 4 posiciones (el primer punto se repite al final).'
+      };
+    }
+
+    var distintos = {};
+    var totalDistintos = 0;
+
+    for (var i = 0; i < anillo.length; i++) {
+      var posicion = anillo[i];
+      if (!Array.isArray(posicion) || posicion.length < 2) {
+        return {
+          ok: false,
+          mensaje: 'Una posición del polígono no tiene longitud y latitud.'
+        };
+      }
+
+      var lng = posicion[0];
+      var lat = posicion[1];
+
+      if (
+        typeof lng !== 'number' ||
+        typeof lat !== 'number' ||
+        !isFinite(lng) ||
+        !isFinite(lat)
+      ) {
+        return { ok: false, mensaje: 'Una coordenada del polígono no es un número válido.' };
+      }
+      if (lng < -180 || lng > 180 || lat < -90 || lat > 90) {
+        return {
+          ok: false,
+          mensaje:
+            'Una coordenada está fuera de rango (longitud -180 a 180, latitud -90 a 90).'
+        };
+      }
+
+      var clave = lng + ',' + lat;
+      if (!distintos[clave]) {
+        distintos[clave] = true;
+        totalDistintos += 1;
+      }
+    }
+
+    var primero = anillo[0];
+    var ultimo = anillo[anillo.length - 1];
+    if (primero[0] !== ultimo[0] || primero[1] !== ultimo[1]) {
+      return {
+        ok: false,
+        mensaje: 'El anillo del polígono no está cerrado: el primer punto debe repetirse al final.'
+      };
+    }
+    if (totalDistintos < 3) {
+      return { ok: false, mensaje: 'Un anillo del polígono necesita al menos 3 vértices distintos.' };
+    }
+
+    // El último punto repite al primero: no se cuenta dos veces como vértice.
+    return { ok: true, vertices: anillo.length - 1 };
+  }
+
+  function resumenDeGeoJSON(revision) {
+    var vertices = revision.vertices + (revision.vertices === 1 ? ' vértice' : ' vértices');
+    if (revision.tipo === 'MultiPolygon' || revision.poligonos > 1) {
+      return (
+        revision.tipo +
+        ' · ' +
+        revision.poligonos +
+        (revision.poligonos === 1 ? ' polígono' : ' polígonos') +
+        ' · ' +
+        vertices
+      );
+    }
+    return revision.tipo + ' · ' + vertices;
+  }
+
+  /**
+   * Interpreta el texto guardado en la columna Coordenadas.
+   * Puede ser GeoJSON (polígono), "latitud, longitud" (punto) o nada.
+   */
+  function analizarCoordenadas(texto) {
+    var valor = String(texto == null ? '' : texto).trim();
+    if (!valor) {
+      return { tipo: 'ninguna' };
+    }
+
+    if (valor.charAt(0) === '{') {
+      var objeto;
+      try {
+        objeto = JSON.parse(valor);
+      } catch (error) {
+        return { tipo: 'invalida' };
+      }
+      var revision = validarGeoJSONCliente(objeto);
+      if (!revision.ok) {
+        return { tipo: 'invalida' };
+      }
+      return {
+        tipo: 'poligono',
+        geojson: objeto,
+        revision: revision,
+        resumen: resumenDeGeoJSON(revision)
+      };
+    }
+
+    var coincidencia = PATRON_COORDENADAS_SIMPLES.exec(valor);
+    if (coincidencia) {
+      var lat = Number(coincidencia[1].replace(',', '.'));
+      var lng = Number(coincidencia[2].replace(',', '.'));
+      if (
+        isFinite(lat) &&
+        isFinite(lng) &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180
+      ) {
+        return { tipo: 'punto', lat: lat, lng: lng };
+      }
+    }
+
+    return { tipo: 'invalida' };
+  }
+
+  /* ---------- Visor Leaflet único ---------- */
+
+  function tituloDeTerritorio(territorio) {
+    if (territorio.numero && territorio.nombre) {
+      return 'Territorio ' + territorio.numero + ' — ' + territorio.nombre;
+    }
+    if (territorio.numero) {
+      return 'Territorio ' + territorio.numero;
+    }
+    return territorio.nombre || 'Territorio';
+  }
+
+  function asegurarMapaVisor() {
+    if (mapaVisor) {
+      return;
+    }
+    mapaVisor = L.map(mapaTerritorio, {
+      zoomControl: true,
+      scrollWheelZoom: false
+    });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+    }).addTo(mapaVisor);
+    mapaVisor.setView([0, 0], 2);
+  }
+
+  function limpiarCapaVisor() {
+    if (mapaVisor && capaVisor) {
+      mapaVisor.removeLayer(capaVisor);
+    }
+    capaVisor = null;
+  }
+
+  function encuadrarVisor() {
+    if (!mapaVisor || !capaVisor) {
+      return;
+    }
+    var limites = capaVisor.getBounds();
+    // Se espera un instante a que el mapa visible tenga su tamaño final.
+    setTimeout(function () {
+      mapaVisor.invalidateSize();
+      if (limites && limites.isValid()) {
+        mapaVisor.fitBounds(limites, { padding: [20, 20], maxZoom: 18 });
+      }
+    }, 0);
+  }
+
+  function mostrarPoligonoEnVisor(geojson) {
+    if (typeof L === 'undefined') {
+      mapaTerritorio.hidden = true;
+      limpiarCapaVisor();
+      textoVisor.textContent = 'No se pudo cargar Leaflet. Revisa tu conexión a internet.';
+      textoVisor.hidden = false;
+      return false;
+    }
+
+    mapaTerritorio.hidden = false;
+    asegurarMapaVisor();
+    limpiarCapaVisor();
+
+    try {
+      capaVisor = L.geoJSON(geojson, {
+        style: function () {
+          return { color: '#1f6feb', weight: 2, fillColor: '#1f6feb', fillOpacity: 0.2 };
+        }
+      }).addTo(mapaVisor);
+    } catch (error) {
+      mapaTerritorio.hidden = true;
+      textoVisor.textContent = 'No se pudo dibujar el polígono en el mapa.';
+      textoVisor.hidden = false;
+      return false;
+    }
+
+    encuadrarVisor();
+    return true;
+  }
+
+  function mostrarPuntoEnVisor(lat, lng) {
+    if (typeof L === 'undefined') {
+      mapaTerritorio.hidden = true;
+      limpiarCapaVisor();
+      textoVisor.textContent = 'No se pudo cargar Leaflet. Revisa tu conexión a internet.';
+      textoVisor.hidden = false;
+      return false;
+    }
+
+    mapaTerritorio.hidden = false;
+    asegurarMapaVisor();
+    limpiarCapaVisor();
+    capaVisor = L.circleMarker([lat, lng], {
+      radius: 8,
+      color: '#1f6feb',
+      weight: 2,
+      fillColor: '#1f6feb',
+      fillOpacity: 0.5
+    }).addTo(mapaVisor);
+    // Un punto no tiene límites propios: se centra el mapa en él.
+    setTimeout(function () {
+      mapaVisor.invalidateSize();
+      mapaVisor.setView([lat, lng], 17);
+    }, 0);
+    return true;
+  }
+
+  function reiniciarVisor() {
+    tituloVisor.textContent = 'Visor de territorios';
+    textoVisor.textContent =
+      'Selecciona «Ver en mapa» en un territorio de la lista, o pega un KML y pulsa «Procesar KML» para ver la vista previa.';
+    textoVisor.hidden = false;
+    territorioEnVisor = null;
+    ocultarMensajeVisorGoogle();
+    ocultarAlternativaGoogle();
+    actualizarBotonesVisor();
+    btnAbrirGoogle.hidden = true;
+    btnAbrirGoogle.removeAttribute('href');
+    mapaTerritorio.hidden = true;
+    limpiarCapaVisor();
+  }
+
+  function mostrarTerritorioEnVisor(territorio, desplazar) {
+    tituloVisor.textContent = tituloDeTerritorio(territorio);
+    territorioEnVisor = territorio;
+    ocultarMensajeVisorGoogle();
+    ocultarAlternativaGoogle();
+    actualizarBotonesVisor();
+
+    var url = territorio.urlMapa || '';
+    if (url) {
+      btnAbrirGoogle.href = url;
+      btnAbrirGoogle.hidden = false;
+    } else {
+      btnAbrirGoogle.hidden = true;
+      btnAbrirGoogle.removeAttribute('href');
+    }
+
+    var datos = analizarCoordenadas(territorio.coordenadas);
+
+    if (datos.tipo === 'poligono') {
+      if (mostrarPoligonoEnVisor(datos.geojson)) {
+        textoVisor.textContent = 'Polígono: ' + datos.resumen + '.';
+        textoVisor.hidden = false;
+      }
+    } else if (datos.tipo === 'punto') {
+      if (mostrarPuntoEnVisor(datos.lat, datos.lng)) {
+        textoVisor.textContent = 'Punto: ' + datos.lat + ', ' + datos.lng + '.';
+        textoVisor.hidden = false;
+      }
+    } else {
+      mapaTerritorio.hidden = true;
+      limpiarCapaVisor();
+      if (datos.tipo === 'invalida') {
+        textoVisor.textContent =
+          'Las coordenadas guardadas de este territorio no son válidas. Edita el territorio y pega de nuevo el KML.';
+      } else if (url) {
+        textoVisor.textContent =
+          'Este territorio no tiene polígono dibujado. Puedes abrirlo en Google Maps con el botón.';
+      } else {
+        textoVisor.textContent =
+          'Este territorio no tiene coordenadas ni enlace de Google Maps.';
+      }
+      textoVisor.hidden = false;
+    }
+
+    if (desplazar && bloqueVisor.scrollIntoView) {
+      bloqueVisor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function mostrarVistaPreviaKml(geojson) {
+    tituloVisor.textContent = 'Vista previa del KML';
+    territorioEnVisor = null;
+    ocultarMensajeVisorGoogle();
+    ocultarAlternativaGoogle();
+    actualizarBotonesVisor();
+    btnAbrirGoogle.hidden = true;
+    btnAbrirGoogle.removeAttribute('href');
+
+    var revision = validarGeoJSONCliente(geojson);
+    if (mostrarPoligonoEnVisor(geojson)) {
+      textoVisor.textContent = 'Polígono: ' + resumenDeGeoJSON(revision) + '.';
+      textoVisor.hidden = false;
+    }
+  }
+
+  /* ---------- Ver en Google Maps (mapa general) ---------- */
+
+  function cargarMapaGeneralTerritorios(alTerminar) {
+    mapaGeneralTerritorios = { estado: 'cargando', configurado: false, valido: false, mid: '', mensaje: '' };
+    actualizarBotonesVisor();
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      mapaGeneralTerritorios = {
+        estado: 'error',
+        configurado: false,
+        valido: false,
+        mid: '',
+        mensaje: 'Sin conexión con el servidor.'
+      };
+      actualizarBotonesVisor();
+      if (alTerminar) {
+        alTerminar();
+      }
+      return;
+    }
+
+    google.script.run
+      .withSuccessHandler(function (respuesta) {
+        if (!respuesta || !respuesta.ok) {
+          mapaGeneralTerritorios = {
+            estado: 'error',
+            configurado: false,
+            valido: false,
+            mid: '',
+            mensaje: (respuesta && respuesta.mensaje) || ''
+          };
+        } else if (!respuesta.configurado) {
+          mapaGeneralTerritorios = {
+            estado: 'listo',
+            configurado: false,
+            valido: false,
+            mid: '',
+            mensaje: ''
+          };
+        } else if (!respuesta.valido || !respuesta.mid) {
+          mapaGeneralTerritorios = {
+            estado: 'listo',
+            configurado: true,
+            valido: false,
+            mid: '',
+            mensaje: respuesta.mensaje || ''
+          };
+        } else {
+          mapaGeneralTerritorios = {
+            estado: 'listo',
+            configurado: true,
+            valido: true,
+            mid: respuesta.mid,
+            mensaje: ''
+          };
+        }
+        actualizarBotonesVisor();
+        if (alTerminar) {
+          alTerminar();
+        }
+      })
+      .withFailureHandler(function (error) {
+        mapaGeneralTerritorios = {
+          estado: 'error',
+          configurado: false,
+          valido: false,
+          mid: '',
+          mensaje: (error && error.message) || ''
+        };
+        actualizarBotonesVisor();
+        if (alTerminar) {
+          alTerminar();
+        }
+      })
+      .obtenerEnlaceMapaGeneral();
+  }
+
+  function actualizarBotonesVisor() {
+    if (!btnVerGoogle) {
+      return;
+    }
+    var hayTerritorio = !!territorioEnVisor;
+    var datos = hayTerritorio
+      ? analizarCoordenadas(territorioEnVisor.coordenadas)
+      : { tipo: 'ninguna' };
+    var tieneUbicacion = datos.tipo === 'poligono' || datos.tipo === 'punto';
+    btnVerGoogle.hidden = !(hayTerritorio && tieneUbicacion);
+  }
+
+  /**
+   * Calcula los límites (sur, norte, oeste, este) del polígono o punto.
+   */
+  function limitesDeDatosVisor(datos) {
+    if (!datos) {
+      return null;
+    }
+    if (datos.tipo === 'punto') {
+      return { sur: datos.lat, norte: datos.lat, oeste: datos.lng, este: datos.lng };
+    }
+    if (datos.tipo !== 'poligono') {
+      return null;
+    }
+
+    var limites = { sur: 90, norte: -90, oeste: 180, este: -180 };
+    var encontrado = false;
+
+    function recorrerCoordenadas(valor) {
+      if (Object.prototype.toString.call(valor) !== '[object Array]') {
+        return;
+      }
+      if (valor.length >= 2 && typeof valor[0] === 'number' && typeof valor[1] === 'number') {
+        var lng = valor[0];
+        var lat = valor[1];
+        if (isFinite(lat) && isFinite(lng)) {
+          encontrado = true;
+          if (lat < limites.sur) limites.sur = lat;
+          if (lat > limites.norte) limites.norte = lat;
+          if (lng < limites.oeste) limites.oeste = lng;
+          if (lng > limites.este) limites.este = lng;
+        }
+        return;
+      }
+      for (var i = 0; i < valor.length; i++) {
+        recorrerCoordenadas(valor[i]);
+      }
+    }
+
+    function recorrerGeoJSON(objeto) {
+      if (!objeto || typeof objeto !== 'object') {
+        return;
+      }
+      if (
+        objeto.type === 'FeatureCollection' &&
+        Object.prototype.toString.call(objeto.features) === '[object Array]'
+      ) {
+        for (var i = 0; i < objeto.features.length; i++) {
+          recorrerGeoJSON(objeto.features[i]);
+        }
+      } else if (objeto.type === 'Feature') {
+        recorrerGeoJSON(objeto.geometry);
+      } else if (objeto.coordinates) {
+        recorrerCoordenadas(objeto.coordinates);
+      }
+    }
+
+    recorrerGeoJSON(datos.geojson);
+    return encontrado ? limites : null;
+  }
+
+  function centroDeLimites(limites) {
+    return {
+      lat: (limites.sur + limites.norte) / 2,
+      lng: (limites.oeste + limites.este) / 2
+    };
+  }
+
+  /**
+   * Nivel de zoom aproximado para ver todo el territorio en una pantalla
+   * de celular o computadora.
+   */
+  function zoomDeLimites(limites) {
+    var latSpan = Math.abs(limites.norte - limites.sur);
+    var lngSpan = Math.abs(limites.este - limites.oeste);
+    if (latSpan < 0.00001 && lngSpan < 0.00001) {
+      return 17;
+    }
+
+    var ancho = 1000;
+    var alto = 700;
+    var zoomLng =
+      Math.log((ancho * 360) / (256 * Math.max(lngSpan, 0.00001))) / Math.LN2;
+    var lat1 = (limites.sur * Math.PI) / 180;
+    var lat2 = (limites.norte * Math.PI) / 180;
+    var merc1 = Math.log(Math.tan(Math.PI / 4 + lat1 / 2));
+    var merc2 = Math.log(Math.tan(Math.PI / 4 + lat2 / 2));
+    var fraccion = Math.abs(merc2 - merc1) / Math.PI;
+    var zoomLat = fraccion > 0 ? Math.log(alto / (256 * fraccion)) / Math.LN2 : 20;
+    var zoom = Math.floor(Math.min(zoomLng, zoomLat)) - 1;
+
+    if (zoom < 3) zoom = 3;
+    if (zoom > 18) zoom = 18;
+    return zoom;
+  }
+
+  function urlGoogleMapsPunto(lat, lng) {
+    return (
+      'https://www.google.com/maps/search/?api=1&query=' +
+      encodeURIComponent(lat.toFixed(6) + ',' + lng.toFixed(6))
+    );
+  }
+
+  function mostrarMensajeVisorGoogle(texto, tipo) {
+    mensajeVisorGoogle.textContent = texto || '';
+    mensajeVisorGoogle.classList.remove('mensaje--error', 'mensaje--info', 'mensaje--exito');
+    if (tipo === 'error') {
+      mensajeVisorGoogle.classList.add('mensaje--error');
+    } else {
+      mensajeVisorGoogle.classList.add('mensaje--info');
+    }
+    mensajeVisorGoogle.hidden = !texto;
+  }
+
+  function ocultarMensajeVisorGoogle() {
+    if (!mensajeVisorGoogle) {
+      return;
+    }
+    mensajeVisorGoogle.textContent = '';
+    mensajeVisorGoogle.classList.remove('mensaje--error', 'mensaje--info', 'mensaje--exito');
+    mensajeVisorGoogle.hidden = true;
+  }
+
+  function mostrarAlternativaGoogle(centro) {
+    enlaceAlternativaGoogle.href = urlGoogleMapsPunto(centro.lat, centro.lng);
+    alternativaGoogle.hidden = false;
+  }
+
+  function ocultarAlternativaGoogle() {
+    if (!alternativaGoogle) {
+      return;
+    }
+    enlaceAlternativaGoogle.removeAttribute('href');
+    alternativaGoogle.hidden = true;
+  }
+
+  function alPulsarVerGoogle() {
+    ocultarMensajeVisorGoogle();
+    ocultarAlternativaGoogle();
+
+    if (!territorioEnVisor) {
+      return;
+    }
+    var datos = analizarCoordenadas(territorioEnVisor.coordenadas);
+    var limites = limitesDeDatosVisor(datos);
+    if (!limites) {
+      mostrarMensajeVisorGoogle(
+        'Este territorio no tiene un polígono o punto válido para centrar el mapa.',
+        'error'
+      );
+      return;
+    }
+
+    if (mapaGeneralTerritorios.estado === 'inicial' || mapaGeneralTerritorios.estado === 'cargando') {
+      cargarMapaGeneralTerritorios(function () {
+        abrirMyMapsDelTerritorio(limites);
+      });
+      return;
+    }
+
+    abrirMyMapsDelTerritorio(limites);
+  }
+
+  function abrirMyMapsDelTerritorio(limites) {
+    var centro = centroDeLimites(limites);
+    var zoom = zoomDeLimites(limites);
+
+    if (mapaGeneralTerritorios.estado === 'error') {
+      mostrarMensajeVisorGoogle(
+        'No pude leer el enlace del mapa general. Revisa tu conexión e inténtalo otra vez.',
+        'error'
+      );
+      mostrarAlternativaGoogle(centro);
+      return;
+    }
+
+    if (!mapaGeneralTerritorios.configurado) {
+      mostrarMensajeVisorGoogle(
+        'El mapa general no está configurado. Agrégalo en la sección Mapa o usa el botón de abajo.',
+        'error'
+      );
+      mostrarAlternativaGoogle(centro);
+      return;
+    }
+
+    if (!mapaGeneralTerritorios.valido || !mapaGeneralTerritorios.mid) {
+      mostrarMensajeVisorGoogle(
+        'El enlace guardado del mapa general no es válido. Corrígelo en la sección Mapa o usa el botón de abajo.',
+        'error'
+      );
+      mostrarAlternativaGoogle(centro);
+      return;
+    }
+
+    var url =
+      'https://www.google.com/maps/d/viewer?mid=' +
+      encodeURIComponent(mapaGeneralTerritorios.mid) +
+      '&ll=' +
+      centro.lat.toFixed(6) +
+      ',' +
+      centro.lng.toFixed(6) +
+      '&z=' +
+      zoom;
+
+    var ventana = null;
+    try {
+      ventana = window.open(url, '_blank');
+      if (ventana) {
+        ventana.opener = null;
+      }
+    } catch (error) {
+      ventana = null;
+    }
+
+    if (ventana) {
+      ocultarMensajeVisorGoogle();
+    } else {
+      mostrarMensajeVisorGoogle(
+        'El navegador bloqueó la nueva pestaña. Toca otra vez el botón o abre el mapa con el botón de abajo.',
+        'info'
+      );
+    }
+    mostrarAlternativaGoogle(centro);
+  }
+
+  function mostrarEstadoKml(texto, tipo) {
+    estadoKml.textContent = texto || '';
+    estadoKml.classList.remove('mensaje--exito', 'mensaje--error', 'mensaje--info');
+    if (tipo === 'exito') {
+      estadoKml.classList.add('mensaje--exito');
+    } else if (tipo === 'error') {
+      estadoKml.classList.add('mensaje--error');
+    } else if (tipo === 'info') {
+      estadoKml.classList.add('mensaje--info');
+    }
+    estadoKml.hidden = !texto;
+  }
+
+  function ocultarEstadoKml() {
+    estadoKml.textContent = '';
+    estadoKml.classList.remove('mensaje--exito', 'mensaje--error', 'mensaje--info');
+    estadoKml.hidden = true;
+  }
+
+  /* ---------- Mensajes del login ---------- */
+
+  function mostrarError(texto) {
+    errorLogin.textContent = texto;
+    errorLogin.hidden = false;
+  }
+
+  function ocultarError() {
+    errorLogin.textContent = '';
+    errorLogin.hidden = true;
+  }
+
+  /* ---------- Puente para el módulo PDF ---------- */
+
+  window.SistemaTerritorios = {
+    obtenerToken: function () {
+      return tokenSesion;
+    }
+  };
+})();
+
+  </script>
+  <script>
+    // Aviso visible si el codigo de la aplicacion no llego a cargar.
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.__sistemaTerritoriosListo) {
+        return;
+      }
+      var aviso = document.getElementById('error-login');
+      if (aviso) {
+        aviso.textContent = 'La aplicacion no cargo bien. Recarga la pagina o revisa que la implementacion use la ultima version.';
+        aviso.hidden = false;
+      }
+    });
+  </script>
