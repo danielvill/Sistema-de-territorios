@@ -13,6 +13,7 @@
         <a class="menu-lateral__enlace" href="#" data-pantalla="territorios">Administrar Territorios</a>
         <a class="menu-lateral__enlace" href="#" data-pantalla="hermanos">Hermanos</a>
         <a class="menu-lateral__enlace" href="#" data-pantalla="asignaciones">Asignaciones</a>
+        <a class="menu-lateral__enlace" href="#" data-pantalla="marcar">Marcar Territorio</a>
         <a class="menu-lateral__enlace" href="#" data-pantalla="historial">Historial</a>
         <a class="menu-lateral__enlace" href="#" data-pantalla="mapa">Mapa</a>
         <a class="menu-lateral__enlace" href="#" data-pantalla="pdf">PDF</a>
@@ -469,7 +470,19 @@
 
           <section class="bloque-activas" aria-labelledby="titulo-activas">
             <h3 id="titulo-activas" class="bloque-activas__titulo">Asignaciones activas</h3>
+
+            <div class="campo buscador-activas">
+              <label class="campo__etiqueta" for="buscar-activas">Buscar</label>
+              <input
+                id="buscar-activas"
+                class="campo__entrada"
+                type="search"
+                placeholder="Territorio, hermano, fecha o año"
+                autocomplete="off">
+            </div>
+
             <p id="aviso-activas" class="mensaje mensaje--error" role="alert" hidden></p>
+            <p id="texto-activas" class="aviso"></p>
             <p id="activas-vacio" class="aviso" hidden>No hay asignaciones activas.</p>
 
             <div class="tabla-envoltura">
@@ -485,6 +498,56 @@
                 </thead>
                 <tbody id="lista-activas"></tbody>
               </table>
+            </div>
+          </section>
+        </div>
+
+        <div id="pantalla-marcar" class="pantalla">
+          <h2 class="pantalla__titulo">Marcar Territorio</h2>
+          <p class="aviso">
+            Consulta las asignaciones activas y márcalas como completadas cuando termines el territorio. Desde aquí no se crean asignaciones ni se editan territorios o hermanos.
+          </p>
+
+          <p id="aviso-marcar" class="mensaje mensaje--error" role="alert" hidden></p>
+          <p id="estado-marcar" class="mensaje mensaje--exito" role="status" hidden></p>
+          <p id="texto-marcar" class="aviso"></p>
+
+          <div class="dt-envoltura">
+            <table id="tabla-marcar" class="dt-tabla">
+              <thead>
+                <tr>
+                  <th>Territorio</th>
+                  <th>Hermano asignado</th>
+                  <th>Fecha de asignación</th>
+                  <th>Ver mapa</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <section id="marcar-mapa-bloque" class="bloque-activas" aria-labelledby="marcar-mapa-titulo" hidden>
+            <h3 id="marcar-mapa-titulo" class="bloque-activas__titulo">Mapa del territorio</h3>
+            <p id="marcar-mapa-texto" class="aviso"></p>
+            <div id="marcar-mapa" class="visor__mapa" hidden></div>
+            <div class="visor__acciones">
+              <button id="btn-marcar-mymaps" class="boton boton--principal" type="button" hidden>
+                VER EN GOOGLE MY MAPS
+              </button>
+              <a id="btn-marcar-google" class="boton boton--secundario" target="_blank" rel="noopener" hidden>
+                Abrir en Google Maps
+              </a>
+              <a id="btn-marcar-como-llegar" class="boton boton--secundario" target="_blank" rel="noopener" hidden>
+                Cómo llegar
+              </a>
+            </div>
+            <p id="marcar-mapa-mensaje" class="mensaje visor__mensaje" role="status" hidden></p>
+            <div id="marcar-mapa-alternativa" class="visor__alternativa" hidden>
+              <p class="aviso">Si el mapa general no se centra en el territorio, puedes abrirlo en Google Maps:</p>
+              <a id="marcar-mapa-alternativa-enlace" class="boton boton--secundario" target="_blank" rel="noopener">
+                Abrir en Google Maps
+              </a>
             </div>
           </section>
         </div>
@@ -813,6 +876,39 @@
             </div>
           </details>
         </div>
+
+      <div id="modal-completar" class="modal" hidden>
+        <div class="modal__tarjeta" role="dialog" aria-modal="true" aria-labelledby="modal-completar-titulo">
+          <h3 id="modal-completar-titulo" class="modal__titulo">Completar territorio</h3>
+          <dl class="marcar-datos">
+            <div>
+              <dt>Número de territorio:</dt>
+              <dd id="completar-numero"></dd>
+            </div>
+            <div>
+              <dt>Nombre del territorio:</dt>
+              <dd id="completar-nombre"></dd>
+            </div>
+            <div>
+              <dt>Hermano asignado:</dt>
+              <dd id="completar-hermano"></dd>
+            </div>
+            <div>
+              <dt>Fecha de asignación:</dt>
+              <dd id="completar-fecha-asignacion"></dd>
+            </div>
+          </dl>
+          <div class="campo">
+            <label class="campo__etiqueta" for="completar-fecha">Fecha de completado</label>
+            <input id="completar-fecha" class="campo__entrada" type="date" required>
+          </div>
+          <p id="completar-error" class="mensaje mensaje--error" role="alert" hidden></p>
+          <div class="modal__acciones">
+            <button id="btn-cancelar-completar" type="button" class="boton boton--secundario">CANCELAR</button>
+            <button id="btn-confirmar-completar" type="button" class="boton boton--principal">CONFIRMAR COMPLETADO</button>
+          </div>
+        </div>
+      </div>
 
       <div id="modal-eliminar-hermano" class="modal" hidden>
         <div class="modal__tarjeta" role="dialog" aria-modal="true" aria-labelledby="modal-hermano-titulo">

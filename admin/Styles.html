@@ -611,6 +611,10 @@ h2 {
   justify-content: flex-end;
 }
 
+.tabla__botones--inicio {
+  justify-content: flex-start;
+}
+
 /* ---------- Polígono KML y visor Leaflet ---------- */
 
 .territorios-cuadricula {
@@ -705,6 +709,42 @@ h2 {
 .bloque-activas__titulo {
   margin: 0 0 12px;
   font-size: 16px;
+}
+
+.buscador-activas {
+  margin-bottom: 12px;
+}
+
+/* ---------- Marcar territorio ---------- */
+
+.marcar-datos {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 14px;
+  font-size: 14px;
+}
+
+.marcar-datos div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.marcar-datos dt {
+  font-weight: 700;
+}
+
+.marcar-datos dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+#modal-completar .campo {
+  margin-bottom: 12px;
+}
+
+#marcar-mapa-bloque[hidden] {
+  display: none;
 }
 
 /* ---------- Tarjetas ---------- */

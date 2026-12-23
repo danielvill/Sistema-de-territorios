@@ -23,14 +23,33 @@ var ID_HOJA_CALCULO = '16WxrF_xqaigZNFANPsTS9VdfI1j4MBaccasgUQpF__0';
 
 /**
  * Punto de entrada del sistema.
- * Sirve Index.html como plantilla para poder incluir archivos HTML parciales.
+ * - El enlace principal muestra la landing page pública (Landing.html).
+ * - Con ?vista=login se abre el sistema existente (Index.html) con su login.
+ * Sirve la plantilla para poder incluir archivos HTML parciales.
  */
 function doGet(e) {
-  return HtmlService.createTemplateFromFile('Index')
+  var parametros = e && e.parameter ? e.parameter : {};
+  var vista = String(parametros.vista || '').toLowerCase();
+  var archivo = vista === 'login' || vista === 'panel' ? 'Index' : 'Landing';
+
+  return HtmlService.createTemplateFromFile(archivo)
     .evaluate()
     .setTitle(NOMBRE_APP)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+/**
+ * URL absoluta de la vista de login del sistema existente.
+ * Se usa en la landing porque un enlace relativo "?vista=login" se resolvería
+ * contra el dominio de googleusercontent, no contra la URL del script.
+ */
+function urlLogin() {
+  var url = ScriptApp.getService().getUrl();
+  if (!url) {
+    return '?vista=login';
+  }
+  return url + (url.indexOf('?') === -1 ? '?vista=login' : '&vista=login');
 }
 
 /**

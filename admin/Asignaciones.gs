@@ -57,7 +57,7 @@ function obtenerDatosFormulario() {
 /**
  * Guarda una asignación nueva.
  * - Genera el ID automático.
- * - Guarda el año actual en AñoServicio.
+ * - Guarda el año de la fecha de asignación en AñoServicio.
  * - Cambia el Estado del territorio a ASIGNADO.
  *
  * datos = { territorioId, hermanoId, fecha }
@@ -117,7 +117,8 @@ function guardarAsignacion(datos) {
     }
 
     var nuevoId = siguienteId(hojaAsignaciones.filas);
-    var anioServicio = new Date().getFullYear();
+    // El año de servicio sale de la fecha de asignación elegida (AAAA-MM-DD).
+    var anioServicio = Number(fecha.substring(0, 4));
 
     var fila = nuevaFila(hojaAsignaciones.encabezados, {
       id: nuevoId,
@@ -194,7 +195,13 @@ function obtenerAsignacionesActivas() {
           : '',
         hermano: hermano ? String(hermano.nombre == null ? '' : hermano.nombre).trim() : '',
         fechaAsignacion: textoFecha(fila.fechaasignacion),
-        anioServicio: String(fila.anoservicio == null ? '' : fila.anoservicio).trim()
+        anioServicio: String(fila.anoservicio == null ? '' : fila.anoservicio).trim(),
+        coordenadas: territorio
+          ? String(territorio.coordenadas == null ? '' : territorio.coordenadas).trim()
+          : '',
+        urlMapa: territorio
+          ? urlMapaDeTerritorio(territorio.linkmapa, territorio.coordenadas)
+          : ''
       };
     });
 
@@ -211,15 +218,29 @@ function obtenerAsignacionesActivas() {
 
 /**
  * Completa una asignación.
- * - Escribe la fecha de hoy en FechaCompletado.
+ * - Valida la sesión en el servidor.
+ * - Escribe la fecha de completado (o la de hoy si no se indica) en FechaCompletado.
  * - Cambia el Estado del territorio a DISPONIBLE.
  * - La fila de ASIGNACIONES se queda: es el historial.
+ * - No permite una fecha anterior a la fecha de asignación.
+ * - No completa dos veces la misma asignación.
+ * Se usa desde Asignaciones y desde Marcar Territorio.
  */
-function completarAsignacion(asignacionId) {
+function completarAsignacion(asignacionId, fechaCompletado, token) {
+  if (!sesionValida(token)) {
+    return { ok: false, mensaje: 'Tu sesión terminó. Vuelve a entrar.' };
+  }
+
   var id = String(asignacionId == null ? '' : asignacionId).trim();
 
   if (!id) {
     return { ok: false, mensaje: 'Falta la asignación que se va a completar.' };
+  }
+
+  var fechaPedida = String(fechaCompletado == null ? '' : fechaCompletado).trim();
+  var fechaFinal = fechaPedida || fechaDeHoy();
+  if (!esFechaValida(fechaFinal)) {
+    return { ok: false, mensaje: 'La fecha de completado no es válida.' };
   }
 
   var bloqueo = LockService.getScriptLock();
@@ -244,6 +265,14 @@ function completarAsignacion(asignacionId) {
       return { ok: false, mensaje: 'Esa asignación ya está completada.' };
     }
 
+    var fechaAsignacion = fechaISODeCelda(asignacion.datos.fechaasignacion);
+    if (fechaAsignacion && fechaFinal < fechaAsignacion) {
+      return {
+        ok: false,
+        mensaje: 'La fecha de completado no puede ser anterior a la fecha de asignación.'
+      };
+    }
+
     var colCompletado = hojaAsignaciones.encabezados.indexOf('fechacompletado');
     if (colCompletado === -1) {
       throw new Error('La hoja ASIGNACIONES necesita la columna "FechaCompletado".');
@@ -263,7 +292,7 @@ function completarAsignacion(asignacionId) {
 
     hojaAsignaciones.hoja
       .getRange(asignacion.numeroFila, colCompletado + 1)
-      .setValue(fechaDeHoy());
+      .setValue(fechaFinal);
 
     var numero = territorio
       ? String(territorio.datos.numeroterritorio == null ? '' : territorio.datos.numeroterritorio).trim()
