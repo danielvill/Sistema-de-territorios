@@ -219,7 +219,32 @@
     }
 
     .landing-tabla .dataTables_filter {
-      display: none;
+      padding: 8px 0;
+    }
+
+    .landing-tabla .dataTables_filter label {
+      font-weight: 600;
+    }
+
+    .landing-tabla .dataTables_filter input {
+      min-height: 36px;
+      margin-left: 6px;
+      padding: 4px 10px;
+      font-size: 15px;
+      border: 1px solid var(--color-borde);
+      border-radius: 6px;
+    }
+
+    @media (max-width: 640px) {
+      .landing-tabla .dataTables_filter {
+        float: none;
+        text-align: left;
+      }
+
+      .landing-tabla .dataTables_filter input {
+        width: 100%;
+        margin: 6px 0 0;
+      }
     }
 
     .landing-tabla .dataTables_length,
@@ -560,19 +585,6 @@
       </div>
     </section>
 
-    <section id="seccion-buscar" class="seccion" aria-labelledby="titulo-buscar">
-      <h2 id="titulo-buscar">Buscar territorios</h2>
-      <div class="campo">
-        <label class="campo__etiqueta" for="buscar-territorios">Número, nombre del territorio o hermano</label>
-        <input
-          id="buscar-territorios"
-          class="campo__entrada"
-          type="search"
-          placeholder="Ej.: 12 o Juan"
-          autocomplete="off">
-      </div>
-    </section>
-
     <section id="seccion-viewer" class="seccion" aria-labelledby="titulo-viewer">
       <span id="viewer-bloque"></span>
       <h2 id="titulo-viewer">Mapa del territorio</h2>
@@ -585,6 +597,20 @@
         <a id="viewer-como-llegar" class="boton boton--secundario" target="_blank" rel="noopener" hidden>
           Cómo llegar
         </a>
+      </div>
+    </section>
+
+    <section id="seccion-buscar" class="seccion" aria-labelledby="titulo-buscar">
+      <h2 id="titulo-buscar">Buscar territorios disponibles</h2>
+      <p class="aviso">Este buscador solo filtra la tabla de territorios disponibles. Cada una de las otras tablas tiene su propio buscador.</p>
+      <div class="campo">
+        <label class="campo__etiqueta" for="buscar-territorios">Número, nombre o estado del territorio</label>
+        <input
+          id="buscar-territorios"
+          class="campo__entrada"
+          type="search"
+          placeholder="Ej.: 12 o Orquidias"
+          autocomplete="off">
       </div>
     </section>
 
@@ -658,7 +684,7 @@
       'use strict';
 
       var datosLanding = null;
-      var filtroTexto = '';
+      var filtrosTablas = { disponibles: '', asignados: '', completados: '' };
       var mapaLeaflet = null;
       var capaMapa = null;
       var tablasLanding = {};
@@ -670,15 +696,51 @@
         var buscador = document.getElementById('buscar-territorios');
         if (buscador) {
           buscador.addEventListener('input', function () {
-            filtroTexto = normalizarTexto(buscador.value);
-            if (!aplicarBusquedaTablas(filtroTexto)) {
+            filtrosTablas.disponibles = normalizarTexto(buscador.value);
+            if (!datosLanding) {
+              return;
+            }
+            if (!aplicarBusquedaDisponibles(filtrosTablas.disponibles)) {
               pintarDisponibles();
-              pintarAsignados();
-              pintarCompletados();
             }
           });
         }
+        if (!tablaDataTablesDisponible()) {
+          agregarBuscadorLocal('tabla-asignados', 'asignados', 'Buscar en territorios asignados');
+          agregarBuscadorLocal('tabla-completados', 'completados', 'Buscar en últimos completados');
+        }
         cargarDatos();
+      }
+
+      function agregarBuscadorLocal(idTabla, clave, etiqueta) {
+        var tabla = document.getElementById(idTabla);
+        if (!tabla || !tabla.parentNode || !tabla.parentNode.parentNode) {
+          return;
+        }
+        var caja = document.createElement('div');
+        caja.className = 'campo';
+        var etiquetaEl = document.createElement('label');
+        etiquetaEl.className = 'campo__etiqueta';
+        etiquetaEl.htmlFor = 'buscar-local-' + idTabla;
+        etiquetaEl.textContent = etiqueta;
+        var entrada = document.createElement('input');
+        entrada.type = 'search';
+        entrada.id = 'buscar-local-' + idTabla;
+        entrada.className = 'campo__entrada';
+        entrada.placeholder = 'Ej.: 12, Orquidias o Juan';
+        entrada.autocomplete = 'off';
+        entrada.addEventListener('input', function () {
+          filtrosTablas[clave] = normalizarTexto(entrada.value);
+          if (clave === 'asignados') {
+            pintarAsignados();
+          } else {
+            pintarCompletados();
+          }
+        });
+        caja.appendChild(etiquetaEl);
+        caja.appendChild(entrada);
+        var envoltura = tabla.parentNode;
+        envoltura.parentNode.insertBefore(caja, envoltura);
       }
 
       function cargarDatos() {
@@ -787,9 +849,9 @@
         };
       }
 
-      function idiomaLandingTablas() {
+      function idiomaLandingTablas(etiquetaBusqueda) {
         return {
-          search: 'Buscar:',
+          search: etiquetaBusqueda || 'Buscar:',
           lengthMenu: 'Mostrar _MENU_ registros',
           info: 'Mostrando _START_ a _END_ de _TOTAL_ registros',
           infoEmpty: 'Mostrando 0 a 0 de 0 registros',
@@ -806,7 +868,7 @@
           return;
         }
         var $ = window.jQuery;
-        var idioma = idiomaLandingTablas();
+        var idioma = idiomaLandingTablas(opciones.etiquetaBusqueda);
         if (opciones.vacio) {
           idioma.emptyTable = opciones.vacio;
         }
@@ -817,24 +879,25 @@
         if (opciones.noOrdenable !== undefined) {
           definiciones.push({ targets: opciones.noOrdenable, orderable: false });
         }
-        tablasLanding[clave] = $(document.getElementById(idTabla)).DataTable({
+        var configuracion = {
           language: idioma,
           autoWidth: false,
           pageLength: 10,
           lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'Todos']],
           order: opciones.order || [],
           columnDefs: definiciones
-        });
+        };
+        if (opciones.sinBuscador) {
+          configuracion.dom = 'lrtip';
+        }
+        tablasLanding[clave] = $(document.getElementById(idTabla)).DataTable(configuracion);
       }
 
-      function aplicarBusquedaTablas(texto) {
-        var claves = Object.keys(tablasLanding);
-        if (!claves.length) {
+      function aplicarBusquedaDisponibles(texto) {
+        if (!tablasLanding.disponibles) {
           return false;
         }
-        claves.forEach(function (clave) {
-          tablasLanding[clave].search(texto).draw();
-        });
+        tablasLanding.disponibles.search(texto).draw();
         return true;
       }
 
@@ -893,17 +956,18 @@
         tr.appendChild(celda);
       }
 
-      function coincideFiltroLocal(campos) {
-        if (!filtroTexto) {
+      function coincideFiltroLocal(campos, filtro) {
+        if (!filtro) {
           return true;
         }
-        return normalizarTexto(campos.join(' ')).indexOf(filtroTexto) !== -1;
+        return normalizarTexto(campos.join(' ')).indexOf(filtro) !== -1;
       }
 
       function pintarDisponibles() {
         var cuerpo = document.querySelector('#tabla-disponibles tbody');
         var texto = document.getElementById('texto-disponibles');
         var vacio = document.getElementById('disponibles-vacio');
+        var filtro = filtrosTablas.disponibles;
         cuerpo.innerHTML = '';
 
         var lista = (datosLanding && datosLanding.territoriosDisponibles) || [];
@@ -912,17 +976,19 @@
         var visibles = usaTabla
           ? lista
           : lista.filter(function (territorio) {
-              return coincideFiltroLocal([territorio.numero, territorio.nombre, territorio.estado]);
+              return coincideFiltroLocal([territorio.numero, territorio.nombre, territorio.estado], filtro);
             });
 
         texto.textContent =
-          (usaTabla || !filtroTexto ? total + (total === 1 ? ' territorio disponible.' : ' territorios disponibles.') : visibles.length + ' de ' + total + (total === 1 ? ' territorio disponible.' : ' territorios disponibles.'));
+          usaTabla || !filtro
+            ? total + (total === 1 ? ' territorio disponible.' : ' territorios disponibles.')
+            : visibles.length + ' de ' + total + (total === 1 ? ' territorio disponible.' : ' territorios disponibles.');
 
         if (!visibles.length) {
-          vacio.textContent = filtroTexto
+          vacio.textContent = filtro
             ? 'Ningún territorio disponible coincide con la búsqueda.'
             : 'No hay territorios disponibles.';
-          vacio.hidden = usaTabla;
+          vacio.hidden = usaTabla && Boolean(tablasLanding.disponibles);
           return;
         }
         vacio.hidden = true;
@@ -940,14 +1006,20 @@
           order: [[0, 'asc']],
           vacio: 'No hay territorios disponibles.',
           sinCoincidencias: 'Ningún territorio disponible coincide con la búsqueda.',
-          noOrdenable: 3
+          noOrdenable: 3,
+          sinBuscador: true
         });
+
+        if (tablasLanding.disponibles && filtro) {
+          tablasLanding.disponibles.search(filtro).draw();
+        }
       }
 
       function pintarAsignados() {
         var cuerpo = document.querySelector('#tabla-asignados tbody');
         var texto = document.getElementById('texto-asignados');
         var vacio = document.getElementById('asignados-vacio');
+        var filtro = filtrosTablas.asignados;
         cuerpo.innerHTML = '';
 
         var lista = (datosLanding && datosLanding.territoriosAsignados) || [];
@@ -956,17 +1028,22 @@
         var visibles = usaTabla
           ? lista
           : lista.filter(function (asignacion) {
-              return coincideFiltroLocal([asignacion.numero, asignacion.nombreTerritorio, asignacion.hermano]);
+              return coincideFiltroLocal(
+                [asignacion.numero, asignacion.nombreTerritorio, asignacion.hermano],
+                filtro
+              );
             });
 
         texto.textContent =
-          (usaTabla || !filtroTexto ? total + (total === 1 ? ' territorio asignado.' : ' territorios asignados.') : visibles.length + ' de ' + total + (total === 1 ? ' territorio asignado.' : ' territorios asignados.'));
+          usaTabla || !filtro
+            ? total + (total === 1 ? ' territorio asignado.' : ' territorios asignados.')
+            : visibles.length + ' de ' + total + (total === 1 ? ' territorio asignado.' : ' territorios asignados.');
 
         if (!visibles.length) {
-          vacio.textContent = filtroTexto
+          vacio.textContent = filtro
             ? 'Ningún territorio asignado coincide con la búsqueda.'
             : 'No hay territorios asignados.';
-          vacio.hidden = usaTabla;
+          vacio.hidden = usaTabla && Boolean(tablasLanding.asignados);
           return;
         }
         vacio.hidden = true;
@@ -990,13 +1067,15 @@
           order: [[3, 'desc'], [0, 'asc']],
           vacio: 'No hay territorios asignados.',
           sinCoincidencias: 'Ningún territorio asignado coincide con la búsqueda.',
-          noOrdenable: 4
+          noOrdenable: 4,
+          etiquetaBusqueda: 'Buscar en asignados:'
         });
       }
 
       function pintarCompletados() {
         var cuerpo = document.querySelector('#tabla-completados tbody');
         var vacio = document.getElementById('completados-vacio');
+        var filtro = filtrosTablas.completados;
         cuerpo.innerHTML = '';
 
         var lista = (datosLanding && datosLanding.ultimosCompletados) || [];
@@ -1004,16 +1083,14 @@
         var visibles = usaTabla
           ? lista
           : lista.filter(function (registro) {
-              return coincideFiltroLocal([registro.numero, registro.nombreTerritorio, registro.hermano]);
+              return coincideFiltroLocal([registro.numero, registro.nombreTerritorio, registro.hermano], filtro);
             });
 
         if (!visibles.length) {
-          vacio.hidden = usaTabla;
-          if (!usaTabla) {
-            vacio.textContent = filtroTexto
-              ? 'Ningún territorio completado coincide con la búsqueda.'
-              : 'Todavía no hay territorios completados.';
-          }
+          vacio.textContent = filtro
+            ? 'Ningún territorio completado coincide con la búsqueda.'
+            : 'Todavía no hay territorios completados.';
+          vacio.hidden = usaTabla && Boolean(tablasLanding.completados);
           return;
         }
         vacio.hidden = true;
@@ -1035,7 +1112,8 @@
         prepararTablaLanding('completados', 'tabla-completados', {
           order: [[3, 'desc'], [0, 'asc']],
           vacio: 'Todavía no hay territorios completados.',
-          sinCoincidencias: 'Ningún territorio completado coincide con la búsqueda.'
+          sinCoincidencias: 'Ningún territorio completado coincide con la búsqueda.',
+          etiquetaBusqueda: 'Buscar en completados:'
         });
       }
 
